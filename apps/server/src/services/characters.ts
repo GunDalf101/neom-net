@@ -221,7 +221,7 @@ export async function buildView(full: FullCharacter, viewer: { userId: string; i
     : [];
   const shardIds = full.isNetrunner ? ((full.shardIds as unknown as string[]) ?? []) : [];
   const shards: ShardDto[] = shardIds.length
-    ? (await prisma.shardDefinition.findMany({ where: { id: { in: shardIds }, campaignId: full.campaignId }, orderBy: [{ school: "asc" }, { tier: "asc" }, { sortOrder: "asc" }, { name: "asc" }] })).map(toShardDto)
+    ? (await prisma.shardDefinition.findMany({ where: { id: { in: shardIds }, campaignId: full.campaignId }, orderBy: [{ ramCost: "asc" }, { sortOrder: "asc" }, { name: "asc" }] })).map(toShardDto)
     : [];
   return {
     character: toCharacterCore(full),

@@ -482,5 +482,5 @@ export function toSessionDto(s: Prisma.LiveSessionGetPayload<{ include: { starte
 }
 
 export function toShardDto(s: Prisma.ShardDefinitionGetPayload<Record<string, never>>): ShardDto {
-  return { id: s.id, campaignId: s.campaignId, name: s.name, school: s.school as ShardDto["school"], tier: s.tier, action: s.action, range: s.range, duration: s.duration, ramCost: s.ramCost, effect: s.effect, equivalent: s.equivalent, description: s.description, visibleToPlayers: s.visibleToPlayers, sortOrder: s.sortOrder };
+  return { id: s.id, campaignId: s.campaignId, name: s.name, category: s.category, access: s.access, ramCost: s.ramCost, effect: s.effect, price: s.price, dropChance: s.dropChance, maxSlot: s.maxSlot, upcasts: obj<Record<string, string>>(s.upcasts, {}), notes: s.notes, visibleToPlayers: s.visibleToPlayers, sortOrder: s.sortOrder };
 }

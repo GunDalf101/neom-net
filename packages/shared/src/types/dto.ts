@@ -5,7 +5,6 @@ import type {
   AutomationMode,
   DamageType,
   District,
-  ShardSchool,
   EncyclopediaKind,
   EquipmentSlot,
   ItemCategory,
@@ -186,15 +185,17 @@ export interface ShardDto {
   id: string;
   campaignId: string;
   name: string;
-  school: ShardSchool;
-  tier: number;
-  action: string;
-  range: string;
-  duration: string;
+  category: string;
+  access: string;
+  /** Shard level = base RAM cost. */
   ramCost: number;
   effect: string;
-  equivalent: string;
-  description: string;
+  price: number;
+  dropChance: number;
+  maxSlot: number;
+  /** Effect when run from a higher slot, keyed by slot level ("3": "..."). */
+  upcasts: Record<string, string>;
+  notes: string;
   visibleToPlayers: boolean;
   sortOrder: number;
 }

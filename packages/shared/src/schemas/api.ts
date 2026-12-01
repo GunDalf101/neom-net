@@ -10,7 +10,7 @@ import {
   MISSION_KINDS,
   PLAN_KINDS,
   DISTRICTS,
-  SHARD_SCHOOLS,
+  SHARD_MAX_LEVEL,
   RARITIES,
   ROLL_CATEGORIES,
   ROLL_VISIBILITIES,
@@ -154,7 +154,7 @@ export const TrackerChangeSchema = z
   .object({ delta: z.number().int().min(-1_000_000_000).max(1_000_000_000).optional(), value: z.number().int().min(0).max(1_000_000_000).optional(), reason: z.string().max(200).default("") })
   .refine((v) => v.delta !== undefined || v.value !== undefined, { message: "delta or value is required" });
 /** Slots per RAM level: {"1": 4, "2": 2}. */
-export const ShardSlotsSchema = z.record(z.string().regex(/^[1-9]$/), z.number().int().min(0).max(20));
+export const ShardSlotsSchema = z.record(z.string().regex(/^[1-5]$/), z.number().int().min(0).max(20));
 export const UpdateCharacterSchema = CharacterIdentitySchema.partial().extend({
   level: z.number().int().min(1).max(20).optional(),
   xp: z.number().int().min(0).max(10_000_000).optional(),
@@ -310,21 +310,26 @@ export const BillMonthSchema = z.object({ characterId: z.string().min(1).optiona
 /** Netrunner shard definition (DM). */
 export const ShardInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  school: z.enum(SHARD_SCHOOLS),
-  tier: z.number().int().min(0).max(9).default(1),
-  action: z.string().trim().max(30).default("Action"),
-  range: z.string().trim().max(60).default(""),
-  duration: z.string().trim().max(60).default(""),
-  /** RAM level = spell slot level needed (0 = cantrip). */
-  ramCost: z.number().int().min(0).max(9).default(1),
-  effect: z.string().trim().max(200).default(""),
-  equivalent: z.string().trim().max(80).default(""),
-  description: z.string().max(2000).default(""),
+  /** Free text, e.g. "Control / Combat"; the part before the slash groups and colours it. */
+  category: z.string().trim().min(1).max(60).default("Combat"),
+  /** Class / Access column: "ALL" or the class it is exclusive to. */
+  access: z.string().trim().max(60).default("ALL"),
+  /** Shard level = base RAM cost = the lowest slot that runs it (0 = no slot). */
+  ramCost: z.number().int().min(0).max(SHARD_MAX_LEVEL).default(1),
+  effect: z.string().trim().max(1200).default(""),
+  price: z.number().int().min(0).max(100_000_000).default(0),
+  /** Loot drop chance in percent (DM reference). */
+  dropChance: z.number().min(0).max(100).default(0),
+  /** Highest slot it can be run from. */
+  maxSlot: z.number().int().min(1).max(SHARD_MAX_LEVEL).default(SHARD_MAX_LEVEL),
+  /** What the shard does when run from a higher slot, keyed by slot level. */
+  upcasts: z.record(z.string().regex(/^[2-5]$/), z.string().trim().max(600)).default({}),
+  notes: z.string().max(2000).default(""),
   visibleToPlayers: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(9999).default(0),
 });
 /** `slotLevel` upcasts: spend a higher slot than the shard's RAM level. Omitted = the lowest free slot that fits. */
-export const ShardCastSchema = z.object({ shardId: z.string().min(1), slotLevel: z.number().int().min(1).max(9).optional(), note: z.string().max(200).default("") });
+export const ShardCastSchema = z.object({ shardId: z.string().min(1), slotLevel: z.number().int().min(1).max(SHARD_MAX_LEVEL).optional(), note: z.string().max(200).default("") });
 /** DM shop management: the same shelf change for many item definitions at once. */
 export const ItemBulkSchema = z
   .object({

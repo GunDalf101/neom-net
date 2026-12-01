@@ -34,22 +34,22 @@ interface CatalogPlan {
 }
 interface CatalogShard {
   name: string;
-  school: string;
-  tier: number;
-  action: string;
-  range: string;
-  duration: string;
+  category: string;
+  access: string;
   ramCost: number;
   effect: string;
-  equivalent: string;
-  description: string;
+  price: number;
+  dropChance: number;
+  maxSlot: number;
+  upcasts: Record<string, string>;
+  notes: string;
 }
 interface Catalog {
   version: number;
   weapons: CatalogItem[];
   attachments: CatalogItem[];
   ammo: CatalogItem[];
-  /** Neo City Netrunner Spellbook (v3). */
+  /** Neon City Hacking Shard Database (v3). */
   shards?: CatalogShard[];
   /** Neon City Armor Catalogue (v2). */
   armor?: CatalogItem[];
@@ -116,13 +116,13 @@ export async function appendCatalogToImportedCampaigns(): Promise<{ campaigns: n
       created++;
     }
   }
-  // Same catch-up for the spellbook: shards the campaign does not have yet, by name.
+  // Same catch-up for the shard database: shards the campaign does not have yet, by name.
   const shards = c.shards ?? [];
   for (const g of imported) {
     const have = new Set((await prisma.shardDefinition.findMany({ where: { campaignId: g.campaignId }, select: { name: true } })).map((s) => s.name));
     const missing = shards.filter((s) => !have.has(s.name));
     if (missing.length === 0) continue;
-    // (campaignId, name) is unique, so two servers booting at once cannot double the spellbook.
+    // (campaignId, name) is unique, so two servers booting at once cannot double the database.
     const res = await prisma.shardDefinition.createMany({ data: missing.map((s, i) => ({ campaignId: g.campaignId, ...s, sortOrder: have.size + i })), skipDuplicates: true });
     created += res.count;
   }

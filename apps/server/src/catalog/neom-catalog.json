@@ -1,6 +1,6 @@
 {
- "version": 2,
- "source": "NEOM_NET_Weapons_and_Attachments_Catalog_v4, NEOM_NET_Augments_and_Shimmer_Fusions_v5, NeoCity_GM_Economy_Handbook, Neon_City_Armor_Catalogue",
+ "version": 3,
+ "source": "NEOM_NET_Weapons_and_Attachments_Catalog_v4, NEOM_NET_Augments_and_Shimmer_Fusions_v5, NeoCity_GM_Economy_Handbook, Neon_City_Armor_Catalogue, Neon_City_Complete_Hacking_Shard_Database",
  "weapons": [
   {
    "name": "Yipi-9",
@@ -2731,712 +2731,577 @@
  ],
  "shards": [
   {
-   "name": "Cyber Bolt",
-   "school": "offensive",
-   "tier": 1,
-   "action": "Bonus",
-   "range": "120 ft",
-   "duration": "Instant",
+   "name": "Ping",
+   "category": "Covert",
+   "access": "ALL",
    "ramCost": 1,
-   "effect": "1d10 Digital",
-   "equivalent": "Fire Bolt",
-   "description": "1d10 Digital. Runs like Fire Bolt (5e) for anything the table leaves open."
+   "effect": "Reveal network-connected enemies, cameras and devices within 60 ft through walls for 1 minute. Does not reveal disconnected or shielded targets.",
+   "price": 1500,
+   "dropChance": 12.0,
+   "maxSlot": 3,
+   "upcasts": {
+    "2": "Range increases to 120 ft.",
+    "3": "Also reveals the type and approximate location of connected devices and access points."
+   },
+   "notes": "Maximum upgrade: +2 slot levels (cast at Lv. 3)."
   },
   {
-   "name": "Data Spike",
-   "school": "offensive",
-   "tier": 1,
-   "action": "Action",
-   "range": "120 ft",
-   "duration": "Instant",
+   "name": "Bait",
+   "category": "Covert",
+   "access": "ALL",
    "ramCost": 1,
-   "effect": "3x(1d4+1)",
-   "equivalent": "Magic Missile",
-   "description": "3x(1d4+1). Runs like Magic Missile (5e) for anything the table leaves open."
+   "effect": "Generate a convincing sound or signal at a point within 60 ft. One enemy that can perceive it investigates the location; it does not automatically enter danger.",
+   "price": 1200,
+   "dropChance": 12.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "2": "Affect up to 2 enemies that can perceive the signal.",
+    "3": "Affect up to 3 enemies.",
+    "4": "Affect up to 4 enemies.",
+    "5": "Affect up to 5 enemies."
+   },
+   "notes": ""
   },
   {
-   "name": "Black ICE",
-   "school": "offensive",
-   "tier": 1,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "Instant",
-   "ramCost": 1,
-   "effect": "1d10+2d6",
-   "equivalent": "Ice Knife",
-   "description": "1d10+2d6. Runs like Ice Knife (5e) for anything the table leaves open."
-  },
-  {
-   "name": "System Burn",
-   "school": "offensive",
-   "tier": 1,
-   "action": "Action",
-   "range": "15 ft Cone",
-   "duration": "Instant",
-   "ramCost": 1,
-   "effect": "3d6 Fire",
-   "equivalent": "Burning Hands",
-   "description": "3d6 Fire. Runs like Burning Hands (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Blue Screen",
-   "school": "offensive",
-   "tier": 1,
-   "action": "Action",
-   "range": "Self (15 ft cube)",
-   "duration": "Instant",
-   "ramCost": 1,
-   "effect": "2d8 Thunder",
-   "equivalent": "Thunderwave",
-   "description": "2d8 Thunder. Runs like Thunderwave (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Firewall Breach",
-   "school": "offensive",
-   "tier": 2,
-   "action": "Action",
-   "range": "120 ft",
-   "duration": "Instant",
+   "name": "Sonic Shock",
+   "category": "Covert",
+   "access": "ALL",
    "ramCost": 2,
-   "effect": "3x2d6",
-   "equivalent": "Scorching Ray",
-   "description": "3x2d6. Runs like Scorching Ray (5e) for anything the table leaves open."
+   "effect": "Disrupt a target's audio input and outgoing communications for 2 rounds. The target cannot speak clearly or transmit voice communications; this does not prevent other actions.",
+   "price": 3500,
+   "dropChance": 9.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Duration increases to 3 rounds.",
+    "4": "Duration increases to 4 rounds.",
+    "5": "Duration increases to 5 rounds."
+   },
+   "notes": ""
   },
   {
-   "name": "Malware Swarm",
-   "school": "offensive",
-   "tier": 2,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "1 min (concentration)",
+   "name": "Request Backup",
+   "category": "Covert",
+   "access": "ALL",
    "ramCost": 2,
-   "effect": "4d4/turn",
-   "equivalent": "Cloud of Daggers",
-   "description": "4d4/turn. Runs like Cloud of Daggers (5e) for anything the table leaves open."
+   "effect": "Spoof a distress or support signal. One eligible enemy within 60 ft that can receive the signal moves toward the target's location by the safest apparent route; it does not become an ally.",
+   "price": 3500,
+   "dropChance": 9.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Can lure up to 2 eligible enemies.",
+    "4": "Can lure up to 3 eligible enemies.",
+    "5": "Can lure up to 4 eligible enemies."
+   },
+   "notes": ""
   },
   {
-   "name": "Memory Leak",
-   "school": "offensive",
-   "tier": 2,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "1 hr",
-   "ramCost": 2,
-   "effect": "3d8 Psychic",
-   "equivalent": "Mind Spike",
-   "description": "3d8 Psychic. Runs like Mind Spike (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Electrical Cascade",
-   "school": "offensive",
-   "tier": 2,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "Instant",
-   "ramCost": 2,
-   "effect": "3d8 Thunder",
-   "equivalent": "Shatter",
-   "description": "3d8 Thunder. Runs like Shatter (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Neural Crash",
-   "school": "offensive",
-   "tier": 3,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "1 min (concentration)",
+   "name": "Memory Wipe",
+   "category": "Covert",
+   "access": "ALL",
    "ramCost": 3,
-   "effect": "3d6 Necrotic",
-   "equivalent": "Vampiric Touch",
-   "description": "3d6 Necrotic. Runs like Vampiric Touch (5e) for anything the table leaves open."
+   "effect": "Scrub the target's immediate awareness of you. On a failed Intelligence save, a target not in direct combat loses track of you and stops actively pursuing you for up to 1 minute, until it is alerted again.",
+   "price": 6500,
+   "dropChance": 6.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "4": "Also affects one nearby enemy within 10 ft of the target.",
+    "5": "Also affects up to two nearby enemies within 10 ft of the target."
+   },
+   "notes": "Does not erase long-term memories or end an encounter automatically."
   },
   {
-   "name": "Kill Process",
-   "school": "offensive",
-   "tier": 3,
-   "action": "Action",
-   "range": "150 ft",
-   "duration": "Instant",
+   "name": "Reboot Optics",
+   "category": "Control",
+   "access": "ALL",
+   "ramCost": 1,
+   "effect": "Overload the target's visual feed. On a failed Constitution save, it is blinded until the end of its next turn.",
+   "price": 1500,
+   "dropChance": 12.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "2": "Blindness lasts 2 rounds.",
+    "3": "Blindness lasts 2 rounds; target also cannot make opportunity attacks during that time.",
+    "4": "Blindness lasts 3 rounds.",
+    "5": "Blindness lasts 3 rounds and target has disadvantage on its first attack after the effect ends."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Weapon Glitch",
+   "category": "Control",
+   "access": "ALL",
+   "ramCost": 1,
+   "effect": "Jam one electronic weapon held by the target. The weapon cannot make attacks until the end of the target's next turn; a non-electronic weapon is unaffected.",
+   "price": 1500,
+   "dropChance": 12.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "2": "Jam lasts 2 rounds.",
+    "3": "Jam lasts 2 rounds and the target has disadvantage on its next weapon attack after it clears.",
+    "4": "Jam lasts 3 rounds.",
+    "5": "Jam lasts 3 rounds; target must use an action to clear the fault."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Cripple Movement",
+   "category": "Control",
+   "access": "ALL",
+   "ramCost": 2,
+   "effect": "Interrupt the target's motor-control system. On a failed Constitution save, its speed becomes 0 until the end of its next turn.",
+   "price": 3500,
+   "dropChance": 9.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Effect lasts 2 rounds; target repeats the save at the end of each turn.",
+    "4": "Effect lasts 2 rounds and target has disadvantage on Dexterity saves while affected.",
+    "5": "Effect lasts 3 rounds; target repeats the save at the end of each turn."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Cyberware Malfunction",
+   "category": "Control",
+   "access": "ALL",
+   "ramCost": 2,
+   "effect": "Disable one active cybernetic augment on the target for 2 rounds. Does not remove passive biological traits or permanently damage the implant.",
+   "price": 4000,
+   "dropChance": 9.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Disable up to 2 active augments.",
+    "4": "Disable up to 2 active augments for 3 rounds.",
+    "5": "Disable up to 3 active augments for 3 rounds."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Detonate Grenade",
+   "category": "Control / Combat",
+   "access": "ALL",
+   "ramCost": 4,
+   "effect": "Trigger one armed grenade carried by the target. The grenade explodes at its normal location and deals 6d6 damage of its normal type in a 10-ft radius; Dexterity save for half. Requires a grenade that can be remotely triggered.",
+   "price": 12000,
+   "dropChance": 3.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "5": "Explosion damage increases to 8d6."
+   },
+   "notes": "Maximum upgrade: +1 slot level. If no compatible grenade is present, the hack fails but the slot is expended."
+  },
+  {
+   "name": "Short Circuit",
+   "category": "Combat",
+   "access": "ALL",
+   "ramCost": 1,
+   "effect": "Deal 2d6 electrical damage to one target. Mechanical targets take an additional 1d6 electrical damage. Target makes a Dexterity save for half damage.",
+   "price": 1800,
+   "dropChance": 12.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "2": "Damage increases to 3d6 (mechanical bonus remains +1d6).",
+    "3": "Damage increases to 4d6 (mechanical bonus remains +1d6); on a failed save, the target has disadvantage on its next attack roll before the end of its next turn.",
+    "4": "Damage increases to 5d6 (mechanical bonus remains +1d6); the disadvantage rider remains.",
+    "5": "Damage increases to 6d6 (mechanical bonus remains +1d6); the disadvantage rider remains."
+   },
+   "notes": "Requested rule: starting when cast using a 3rd-level slot, a target that fails its save has disadvantage on its next attack roll. This rider does not stack."
+  },
+  {
+   "name": "Overheat",
+   "category": "Combat",
+   "access": "ALL",
+   "ramCost": 2,
+   "effect": "Ignite the target's cyberware or clothing. Deal 2d6 fire damage immediately and 1d6 fire damage at the start of its next turn. Constitution save negates the ongoing burn; initial damage is halved on a successful save.",
+   "price": 3800,
+   "dropChance": 9.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Initial damage increases to 3d6; burn remains 1d6.",
+    "4": "Initial damage increases to 4d6 and burn to 2d6.",
+    "5": "Initial damage increases to 5d6 and burn to 2d6."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Contagion",
+   "category": "Combat",
+   "access": "ALL",
    "ramCost": 3,
-   "effect": "8d6 Fire",
-   "equivalent": "Fireball",
-   "description": "8d6 Fire. Runs like Fireball (5e) for anything the table leaves open."
+   "effect": "Deal 3d4 poison damage to one target. The virus then jumps to one other enemy within 10 ft of it, dealing 2d4 poison damage. Constitution save for half; each target saves separately.",
+   "price": 7000,
+   "dropChance": 6.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "4": "Primary damage 4d4; jumps to up to 2 additional enemies for 3d4 each.",
+    "5": "Primary damage 5d4; jumps to up to 3 additional enemies for 3d4 each."
+   },
+   "notes": ""
   },
   {
-   "name": "Kernel Corruption",
-   "school": "offensive",
-   "tier": 3,
-   "action": "Action",
-   "range": "100 ft line",
-   "duration": "Instant",
+   "name": "Synapse Burnout",
+   "category": "Combat",
+   "access": "ALL",
+   "ramCost": 4,
+   "effect": "Deal 5d6 neural/psychic damage to one target; deal +2d6 if the target is at or below half its maximum HP. Constitution save for half.",
+   "price": 12000,
+   "dropChance": 3.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "5": "Damage increases to 7d6, plus 2d6 if target is at or below half HP."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Cyberpsychosis",
+   "category": "Ultimate / Control",
+   "access": "ALL",
+   "ramCost": 4,
+   "effect": "On a failed Wisdom save, the target becomes hostile to its allies and uses its next turn to attack the nearest creature it considers an enemy. Effect lasts 1 round. Bosses have advantage on the save.",
+   "price": 14000,
+   "dropChance": 3.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "5": "Effect lasts 2 rounds; target repeats the Wisdom save at the end of each of its turns."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Suicide",
+   "category": "Ultimate / Combat",
+   "access": "ALL",
+   "ramCost": 5,
+   "effect": "Attempt to force a target to catastrophically sabotage its own cyberware. On a failed Constitution save, it takes 8d6 psychic damage; on a success, it takes half. This is not an automatic kill.",
+   "price": 20000,
+   "dropChance": 2.0,
+   "maxSlot": 5,
+   "upcasts": {},
+   "notes": "No higher slot exists in this ruleset; base cast is already maximum."
+  },
+  {
+   "name": "System Collapse",
+   "category": "Ultimate / Control",
+   "access": "ALL",
+   "ramCost": 5,
+   "effect": "Overload the target's nervous system. On a failed Constitution save, it takes 8d6 psychic damage and is incapacitated until the end of its next turn; on a success, half damage and no incapacitation. Bosses have advantage on the save.",
+   "price": 22000,
+   "dropChance": 2.0,
+   "maxSlot": 5,
+   "upcasts": {},
+   "notes": "No higher slot exists in this ruleset; base cast is already maximum."
+  },
+  {
+   "name": "Blackwall Gateway",
+   "category": "Ultimate / Forbidden",
+   "access": "ALL",
+   "ramCost": 5,
+   "effect": "Release a contained Blackwall entity at one networked target. Deal 8d8 necrotic/void damage; the entity then jumps to up to 2 connected enemies within 15 ft, dealing 4d8 to each. Dexterity save for half. Bosses have advantage.",
+   "price": 35000,
+   "dropChance": 0.5,
+   "maxSlot": 5,
+   "upcasts": {},
+   "notes": "Forbidden legendary shard; no higher slot exists. Recommend story-gated acquisition."
+  },
+  {
+   "name": "Ghost Protocol",
+   "category": "Illusion",
+   "access": "ALL",
+   "ramCost": 1,
+   "effect": "Create one holographic duplicate in an unoccupied space within 30 ft for 1 minute. It cannot attack or interact physically. The first attack that would hit you while the duplicate is visible has a 50% chance to target the duplicate instead.",
+   "price": 1800,
+   "dropChance": 10.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "2": "Create 2 duplicates.",
+    "3": "Create 2 duplicates; each can move up to 20 ft on your turn.",
+    "4": "Create 3 duplicates.",
+    "5": "Create 3 duplicates; the first two attacks against you each have a 50% chance to target a duplicate instead."
+   },
+   "notes": ""
+  },
+  {
+   "name": "False Identity",
+   "category": "Illusion",
+   "access": "ALL",
+   "ramCost": 2,
+   "effect": "Spoof your identity to one target that can perceive you. On a failed Intelligence save, it treats you as a familiar non-hostile person for 2 rounds, but the effect ends if you attack it or an ally.",
+   "price": 4500,
+   "dropChance": 7.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Duration increases to 3 rounds.",
+    "4": "Affect 2 targets.",
+    "5": "Affect 2 targets for 3 rounds."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Phantom Squad",
+   "category": "Illusion",
+   "access": "ALL",
    "ramCost": 3,
-   "effect": "8d6 Lightning",
-   "equivalent": "Lightning Bolt",
-   "description": "8d6 Lightning. Runs like Lightning Bolt (5e) for anything the table leaves open."
+   "effect": "Create 3 convincing holographic combatants in spaces within 30 ft. They cannot deal damage or physically block movement. Until the start of your next turn, enemies must pass an Intelligence save to identify them as illusions.",
+   "price": 8000,
+   "dropChance": 5.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "4": "Create 4 holograms.",
+    "5": "Create 5 holograms; you may reposition them up to 15 ft as a bonus action on your turns while the effect lasts."
+   },
+   "notes": ""
   },
   {
-   "name": "Backup Firewall",
-   "school": "defensive",
-   "tier": 1,
-   "action": "Action",
-   "range": "Self",
-   "duration": "8 hr",
-   "ramCost": 1,
-   "effect": "AC=13+DEX",
-   "equivalent": "Mage Armor",
-   "description": "AC=13+DEX. Runs like Mage Armor (5e) for anything the table leaves open."
+   "name": "Neural Mirage",
+   "category": "Illusion / Control",
+   "access": "ALL",
+   "ramCost": 4,
+   "effect": "Feed a target a convincing false sensory environment. On a failed Intelligence save, it is incapacitated until the end of its next turn as it reacts to the simulation. The effect ends early if it takes damage.",
+   "price": 14000,
+   "dropChance": 3.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "5": "On a failed save, also deal 3d6 psychic damage."
+   },
+   "notes": ""
   },
   {
-   "name": "Emergency Patch",
-   "school": "defensive",
-   "tier": 1,
-   "action": "Reaction",
-   "range": "Self",
-   "duration": "1 round",
-   "ramCost": 1,
-   "effect": "+5 AC",
-   "equivalent": "Shield",
-   "description": "+5 AC. Runs like Shield (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Data Mirror",
-   "school": "defensive",
-   "tier": 1,
-   "action": "Reaction",
-   "range": "Self",
-   "duration": "1 round",
-   "ramCost": 1,
-   "effect": "Resistance",
-   "equivalent": "Absorb Elements",
-   "description": "Resistance. Runs like Absorb Elements (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Antivirus Scan",
-   "school": "defensive",
-   "tier": 1,
-   "action": "Action",
-   "range": "Self",
-   "duration": "10 min",
-   "ramCost": 1,
-   "effect": "Detect hacks",
-   "equivalent": "Detect Magic",
-   "description": "Detect hacks. Runs like Detect Magic (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Quantum Stabilizer",
-   "school": "defensive",
-   "tier": 1,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "10 min",
-   "ramCost": 1,
-   "effect": "Adv vs AI",
-   "equivalent": "Protection",
-   "description": "Adv vs AI. Runs like Protection (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Network Sanctuary",
-   "school": "defensive",
-   "tier": 1,
-   "action": "Bonus",
-   "range": "30 ft",
-   "duration": "1 min",
-   "ramCost": 1,
-   "effect": "Hard to target",
-   "equivalent": "Sanctuary",
-   "description": "Hard to target. Runs like Sanctuary (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Recovery Daemon",
-   "school": "defensive",
-   "tier": 2,
-   "action": "Action",
-   "range": "30 ft",
-   "duration": "8 hr",
+   "name": "Puppet Strings",
+   "category": "Control",
+   "access": "ALL",
    "ramCost": 2,
-   "effect": "+5 HP",
-   "equivalent": "Aid",
-   "description": "+5 HP. Runs like Aid (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Ghost Firewall",
-   "school": "defensive",
-   "tier": 2,
-   "action": "Action",
-   "range": "Self",
-   "duration": "1 min (concentration)",
-   "ramCost": 2,
-   "effect": "Disadv to hit",
-   "equivalent": "Blur",
-   "description": "Disadv to hit. Runs like Blur (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Clean Restore",
-   "school": "defensive",
-   "tier": 2,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "Instant",
-   "ramCost": 2,
-   "effect": "Remove condition",
-   "equivalent": "Lesser Restoration",
-   "description": "Remove condition. Runs like Lesser Restoration (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Mirror Protocol",
-   "school": "defensive",
-   "tier": 2,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "1 hr",
-   "ramCost": 2,
-   "effect": "Share damage",
-   "equivalent": "Warding Bond",
-   "description": "Share damage. Runs like Warding Bond (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Counter Intrusion",
-   "school": "defensive",
-   "tier": 3,
-   "action": "Reaction",
-   "range": "60 ft",
-   "duration": "Instant",
-   "ramCost": 3,
-   "effect": "Cancel shard",
-   "equivalent": "Counterspell",
-   "description": "Cancel shard. Runs like Counterspell (5e) for anything the table leaves open."
-  },
-  {
-   "name": "System Reboot",
-   "school": "defensive",
-   "tier": 3,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "Instant",
-   "ramCost": 3,
-   "effect": "Revive",
-   "equivalent": "Revivify",
-   "description": "Revive. Runs like Revivify (5e) for anything the table leaves open."
-  },
-  {
-   "name": "False Signal",
-   "school": "illusionist",
-   "tier": 0,
-   "action": "Action",
-   "range": "30 ft",
-   "duration": "1 min",
-   "ramCost": 0,
-   "effect": "Fake sound/image",
-   "equivalent": "Minor Illusion",
-   "description": "Fake sound/image. Runs like Minor Illusion (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Deepfake",
-   "school": "illusionist",
-   "tier": 1,
-   "action": "Action",
-   "range": "Self",
-   "duration": "1 hr",
-   "ramCost": 1,
-   "effect": "Digital disguise",
-   "equivalent": "Disguise Self",
-   "description": "Digital disguise. Runs like Disguise Self (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Phantom Feed",
-   "school": "illusionist",
-   "tier": 1,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "10 min (concentration)",
-   "ramCost": 1,
-   "effect": "Visual illusion",
-   "equivalent": "Silent Image",
-   "description": "Visual illusion. Runs like Silent Image (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Hologram Image",
-   "school": "illusionist",
-   "tier": 2,
-   "action": "Action",
-   "range": "Self",
-   "duration": "1 min",
-   "ramCost": 2,
-   "effect": "3 clones",
-   "equivalent": "Mirror Image",
-   "description": "3 clones. Runs like Mirror Image (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Cloak Protocol",
-   "school": "illusionist",
-   "tier": 2,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "1 hr (concentration)",
-   "ramCost": 2,
-   "effect": "Invisible",
-   "equivalent": "Invisibility",
-   "description": "Invisible. Runs like Invisibility (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Digital Echo",
-   "school": "illusionist",
-   "tier": 2,
-   "action": "Action",
-   "range": "Self",
-   "duration": "1 min (concentration)",
-   "ramCost": 2,
-   "effect": "Distortion",
-   "equivalent": "Blur",
-   "description": "Distortion. Runs like Blur (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Ghost User",
-   "school": "illusionist",
-   "tier": 3,
-   "action": "Action",
-   "range": "Self",
-   "duration": "1 hr (concentration)",
-   "ramCost": 3,
-   "effect": "Decoy avatar",
-   "equivalent": "Mislead",
-   "description": "Decoy avatar. Runs like Mislead (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Virtual Crowd",
-   "school": "illusionist",
-   "tier": 3,
-   "action": "Action",
-   "range": "120 ft",
-   "duration": "10 min (concentration)",
-   "ramCost": 3,
-   "effect": "Large illusion",
-   "equivalent": "Major Image",
-   "description": "Large illusion. Runs like Major Image (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Identity Forge",
-   "school": "illusionist",
-   "tier": 2,
-   "action": "Action",
-   "range": "Self",
-   "duration": "1 hr",
-   "ramCost": 2,
-   "effect": "Adaptive disguise",
-   "equivalent": "Alter Self",
-   "description": "Adaptive disguise. Runs like Alter Self (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Static Broadcast",
-   "school": "illusionist",
-   "tier": 1,
-   "action": "Action",
-   "range": "15 ft",
-   "duration": "Instant",
-   "ramCost": 1,
-   "effect": "Blind sensors",
-   "equivalent": "Color Spray",
-   "description": "Blind sensors. Runs like Color Spray (5e) for anything the table leaves open."
-  },
-  {
-   "name": "False Battlefield",
-   "school": "illusionist",
-   "tier": 3,
-   "action": "Action",
-   "range": "120 ft",
-   "duration": "1 min (concentration)",
-   "ramCost": 3,
-   "effect": "Hallucination",
-   "equivalent": "Hypnotic Pattern",
-   "description": "Hallucination. Runs like Hypnotic Pattern (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Forced Input",
-   "school": "controller",
-   "tier": 1,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "Instant",
-   "ramCost": 1,
-   "effect": "Command target",
-   "equivalent": "Command",
-   "description": "Command target. Runs like Command (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Override Vehicle",
-   "school": "controller",
-   "tier": 1,
-   "action": "Action",
-   "range": "30 ft",
-   "duration": "1 hr",
-   "ramCost": 1,
-   "effect": "Control vehicle",
-   "equivalent": "Charm",
-   "description": "Control vehicle. Runs like Charm (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Hijack Drone",
-   "school": "controller",
-   "tier": 1,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "10 min",
-   "ramCost": 1,
-   "effect": "Control drone",
-   "equivalent": "Beast Bond",
-   "description": "Control drone. Runs like Beast Bond (5e) for anything the table leaves open."
+   "effect": "On a failed Strength save, force a target to move up to half its speed in a direction you choose. This movement does not provoke opportunity attacks and cannot force it into obvious lethal terrain.",
+   "price": 4500,
+   "dropChance": 7.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Move the target up to its full speed.",
+    "4": "Move the target up to its full speed; it cannot take reactions until the start of its next turn.",
+    "5": "Move the target up to its full speed and force one basic weapon attack against a creature you choose within its reach or range. The target still uses its own attack bonus."
+   },
+   "notes": ""
   },
   {
    "name": "Target Lock",
-   "school": "controller",
-   "tier": 1,
-   "action": "Bonus",
-   "range": "90 ft",
-   "duration": "1 hr (concentration)",
-   "ramCost": 1,
-   "effect": "Bonus damage",
-   "equivalent": "Hunters Mark",
-   "description": "Bonus damage. Runs like Hunters Mark (5e) for anything the table leaves open."
-  },
-  {
-   "name": "System Freeze",
-   "school": "controller",
-   "tier": 2,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "1 min (concentration)",
+   "category": "Control / Support",
+   "access": "ALL",
    "ramCost": 2,
-   "effect": "Paralyze",
-   "equivalent": "Hold Person",
-   "description": "Paralyze. Runs like Hold Person (5e) for anything the table leaves open."
+   "effect": "Mark one visible enemy for 2 rounds. The next attack roll made against it by each of up to 2 allies gains +2. The mark then ends for that ally.",
+   "price": 4000,
+   "dropChance": 8.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Up to 3 allies benefit.",
+    "4": "Up to 4 allies benefit; each also deals +1d4 damage on the marked hit.",
+    "5": "Up to 5 allies benefit; each also deals +1d6 damage on the marked hit."
+   },
+   "notes": ""
   },
   {
-   "name": "Motor Override",
-   "school": "controller",
-   "tier": 2,
-   "action": "Action",
-   "range": "30 ft",
-   "duration": "8 hr (concentration)",
-   "ramCost": 2,
-   "effect": "Compel behavior",
-   "equivalent": "Suggestion",
-   "description": "Compel behavior. Runs like Suggestion (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Jam Signal",
-   "school": "controller",
-   "tier": 2,
-   "action": "Action",
-   "range": "120 ft",
-   "duration": "10 min (concentration)",
-   "ramCost": 2,
-   "effect": "No comms",
-   "equivalent": "Silence",
-   "description": "No comms. Runs like Silence (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Digital Prison",
-   "school": "controller",
-   "tier": 2,
-   "action": "Action",
-   "range": "60 ft",
-   "duration": "1 hr (concentration)",
-   "ramCost": 2,
-   "effect": "Restrain",
-   "equivalent": "Web",
-   "description": "Restrain. Runs like Web (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Tactical Shutdown",
-   "school": "controller",
-   "tier": 2,
-   "action": "Action",
-   "range": "90 ft",
-   "duration": "Instant",
-   "ramCost": 2,
-   "effect": "Limit actions",
-   "equivalent": "Mind Whip",
-   "description": "Limit actions. Runs like Mind Whip (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Lag Spike",
-   "school": "controller",
-   "tier": 3,
-   "action": "Action",
-   "range": "120 ft",
-   "duration": "1 min (concentration)",
+   "name": "Neural Freeze",
+   "category": "Control",
+   "access": "ALL",
    "ramCost": 3,
-   "effect": "Slow target",
-   "equivalent": "Slow",
-   "description": "Slow target. Runs like Slow (5e) for anything the table leaves open."
+   "effect": "On a failed Constitution save, the target's motor signals seize. Its speed becomes 0 and it cannot take reactions for 1 round. It can still take actions.",
+   "price": 8500,
+   "dropChance": 5.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "4": "Effect lasts 2 rounds; target repeats the save at the end of each turn.",
+    "5": "Effect lasts 2 rounds; on a failed save, target is also incapacitated until the start of its next turn."
+   },
+   "notes": ""
   },
   {
-   "name": "Panic Broadcast",
-   "school": "controller",
-   "tier": 3,
-   "action": "Action",
-   "range": "30 ft cone",
-   "duration": "1 min (concentration)",
-   "ramCost": 3,
-   "effect": "Fear",
-   "equivalent": "Fear",
-   "description": "Fear. Runs like Fear (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Full Override",
-   "school": "controller",
-   "tier": 3,
-   "action": "Action",
-   "range": "120 ft",
-   "duration": "1 min (concentration)",
-   "ramCost": 3,
-   "effect": "Disable group",
-   "equivalent": "Hypnotic Pattern",
-   "description": "Disable group. Runs like Hypnotic Pattern (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Hyperfocus",
-   "school": "booster",
-   "tier": 0,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "1 min",
-   "ramCost": 0,
-   "effect": "+1d4 skill",
-   "equivalent": "Guidance",
-   "description": "+1d4 skill. Runs like Guidance (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Aim Assist",
-   "school": "booster",
-   "tier": 0,
-   "action": "Action",
-   "range": "Self",
-   "duration": "1 round",
-   "ramCost": 0,
-   "effect": "Adv next attack",
-   "equivalent": "True Strike",
-   "description": "Adv next attack. Runs like True Strike (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Reflex Boost",
-   "school": "booster",
-   "tier": 1,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "1 hr",
-   "ramCost": 1,
-   "effect": "+10 move",
-   "equivalent": "Longstrider",
-   "description": "+10 move. Runs like Longstrider (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Combat Prediction",
-   "school": "booster",
-   "tier": 1,
-   "action": "Action",
-   "range": "30 ft",
-   "duration": "1 min (concentration)",
-   "ramCost": 1,
-   "effect": "+1d4 atk/save",
-   "equivalent": "Bless",
-   "description": "+1d4 atk/save. Runs like Bless (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Adrenal Surge",
-   "school": "booster",
-   "tier": 1,
-   "action": "Bonus",
-   "range": "Self",
-   "duration": "10 min",
-   "ramCost": 1,
-   "effect": "Dash bonus",
-   "equivalent": "Expeditious Retreat",
-   "description": "Dash bonus. Runs like Expeditious Retreat (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Overclock",
-   "school": "booster",
-   "tier": 1,
-   "action": "Action",
-   "range": "Self",
-   "duration": "1 min",
-   "ramCost": 1,
-   "effect": "Temp HP",
-   "equivalent": "Heroism",
-   "description": "Temp HP. Runs like Heroism (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Processing Burst",
-   "school": "booster",
-   "tier": 2,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "1 hr",
+   "name": "EMP Burst",
+   "category": "Combat / Control",
+   "access": "Netrunner",
    "ramCost": 2,
-   "effect": "Adv checks",
-   "equivalent": "Enhance Ability",
-   "description": "Adv checks. Runs like Enhance Ability (5e) for anything the table leaves open."
+   "effect": "Emit an electromagnetic pulse in a 10-ft radius centered on a point within 60 ft. Machines and electronic devices take 3d6 electrical damage; non-mechanical creatures with cyberware take half. Dexterity save for half damage. Unattended basic electronics are disabled for 1 round.",
+   "price": 4500,
+   "dropChance": 7.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Damage increases to 4d6 and radius to 15 ft.",
+    "4": "Damage increases to 5d6 and radius to 15 ft.",
+    "5": "Damage increases to 6d6 and radius to 20 ft."
+   },
+   "notes": ""
   },
   {
-   "name": "Combat OS",
-   "school": "booster",
-   "tier": 2,
-   "action": "Action",
-   "range": "30 ft",
-   "duration": "8 hr",
-   "ramCost": 2,
-   "effect": "HP buff",
-   "equivalent": "Aid",
-   "description": "HP buff. Runs like Aid (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Titan Protocol",
-   "school": "booster",
-   "tier": 2,
-   "action": "Action",
-   "range": "30 ft",
-   "duration": "1 min (concentration)",
-   "ramCost": 2,
-   "effect": "Size + damage",
-   "equivalent": "Enlarge",
-   "description": "Size + damage. Runs like Enlarge (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Neural Sync",
-   "school": "booster",
-   "tier": 2,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "1 hr",
-   "ramCost": 2,
-   "effect": "Link ally",
-   "equivalent": "Warding Bond",
-   "description": "Link ally. Runs like Warding Bond (5e) for anything the table leaves open."
-  },
-  {
-   "name": "Quantum Overclock",
-   "school": "booster",
-   "tier": 3,
-   "action": "Action",
-   "range": "Touch",
-   "duration": "1 min (concentration)",
+   "name": "Blood Virus",
+   "category": "Combat",
+   "access": "Netrunner",
    "ramCost": 3,
-   "effect": "Extra action",
-   "equivalent": "Haste",
-   "description": "Extra action. Runs like Haste (5e) for anything the table leaves open."
+   "effect": "Inject a synthetic virus into one biological target. It takes 2d6 necrotic damage at the start of each of its next 2 turns. Constitution save negates the ongoing effect; on a successful save it takes 1d6 immediate damage instead.",
+   "price": 7500,
+   "dropChance": 5.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "4": "Ongoing damage increases to 3d6 per turn; may spread once to one enemy within 10 ft.",
+    "5": "Ongoing damage increases to 4d6 per turn; may spread to up to 2 enemies within 10 ft."
+   },
+   "notes": ""
   },
   {
-   "name": "Battle Algorithm",
-   "school": "booster",
-   "tier": 3,
-   "action": "Action",
-   "range": "30 ft aura",
-   "duration": "1 min (concentration)",
+   "name": "Chain Lightning",
+   "category": "Combat",
+   "access": "Netrunner",
+   "ramCost": 4,
+   "effect": "Deal 4d6 electrical damage to one target, then arc to up to 2 other enemies within 10 ft of the previous target for 2d6 each. Dexterity save for half damage.",
+   "price": 13000,
+   "dropChance": 3.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "5": "Primary damage increases to 6d6; each secondary target takes 4d6 and the arc can hit up to 3 additional enemies."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Viral Speech",
+   "category": "Social Engineering",
+   "access": "Bard: College of Propaganda",
+   "ramCost": 1,
+   "effect": "Broadcast a persuasive audio command to one creature that can understand your language. On a failed Wisdom save, it has disadvantage on its next attack roll against you before the end of its next turn.",
+   "price": 2000,
+   "dropChance": 8.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "2": "Affect 2 creatures.",
+    "3": "Affect 3 creatures.",
+    "4": "Affect 4 creatures.",
+    "5": "Affect 5 creatures."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Mass Hysteria",
+   "category": "Social Engineering / Control",
+   "access": "Bard: College of Propaganda",
+   "ramCost": 2,
+   "effect": "Up to 3 enemies within 20 ft that can hear the broadcast make Wisdom saves. On a failure, they cannot take reactions until the end of their next turns.",
+   "price": 5000,
+   "dropChance": 5.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Affect up to 4 enemies.",
+    "4": "Affect up to 5 enemies.",
+    "5": "Affect up to 6 enemies."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Cult Following",
+   "category": "Social Engineering",
+   "access": "Bard: College of Propaganda",
    "ramCost": 3,
-   "effect": "Damage aura",
-   "equivalent": "Crusaders Mantle",
-   "description": "Damage aura. Runs like Crusaders Mantle (5e) for anything the table leaves open."
+   "effect": "Up to 2 creatures that can hear and understand you make Wisdom saves. On a failure, they regard you as a trusted superior for 2 rounds and will not willingly attack you unless you or an ally harms them. Does not compel suicide or obviously self-destructive acts.",
+   "price": 9000,
+   "dropChance": 3.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "4": "Affect up to 3 creatures.",
+    "5": "Affect up to 4 creatures."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Public Enemy",
+   "category": "Social Engineering / Control",
+   "access": "Bard: College of Propaganda",
+   "ramCost": 4,
+   "effect": "Choose one target and up to 3 of its allies within 30 ft. On failed Wisdom saves, affected allies regard the target as an immediate threat and may use their turns to attack it. Effect lasts 1 round; bosses have advantage.",
+   "price": 15000,
+   "dropChance": 2.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "5": "Affect up to 5 allies; duration remains 1 round."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Absolute Narrative",
+   "category": "Social Engineering / Ultimate",
+   "access": "Bard: College of Propaganda",
+   "ramCost": 5,
+   "effect": "Up to 3 enemies within 30 ft make Wisdom saves. On a failure, they perceive a creature you designate as their primary hostile target for 2 rounds and prioritize it, while still defending themselves. Bosses have advantage.",
+   "price": 25000,
+   "dropChance": 0.5,
+   "maxSlot": 5,
+   "upcasts": {},
+   "notes": "Exclusive to College of Propaganda; no higher slot exists."
+  },
+  {
+   "name": "Emergency Patch",
+   "category": "Ripperdoc Procedure",
+   "access": "Artificer: Ripperdoc",
+   "ramCost": 1,
+   "effect": "Deploy repair nanites to a creature within 30 ft. It regains 2d8 HP. A target can benefit from this shard once per short rest.",
+   "price": 2000,
+   "dropChance": 8.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "2": "Healing increases to 3d8.",
+    "3": "Healing increases to 4d8.",
+    "4": "Healing increases to 5d8.",
+    "5": "Healing increases to 6d8."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Combat Stimulant",
+   "category": "Ripperdoc Procedure",
+   "access": "Artificer: Ripperdoc",
+   "ramCost": 2,
+   "effect": "Inject an ally within 30 ft with combat stimulants. For 2 rounds, it gains +2 to attack rolls and +10 ft movement. Does not stack with itself.",
+   "price": 5000,
+   "dropChance": 5.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "3": "Duration increases to 3 rounds.",
+    "4": "Duration increases to 4 rounds.",
+    "5": "Duration increases to 5 rounds."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Cybernetic Overdrive",
+   "category": "Ripperdoc Procedure",
+   "access": "Artificer: Ripperdoc",
+   "ramCost": 3,
+   "effect": "Overclock one ally's compatible weapon augment. For 2 rounds, once on each of its turns when it takes the Attack action, it can make one additional weapon attack. Does not grant an extra action.",
+   "price": 9000,
+   "dropChance": 3.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "4": "Duration increases to 3 rounds.",
+    "5": "Duration increases to 4 rounds."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Nanite Reconstruction",
+   "category": "Ripperdoc Procedure",
+   "access": "Artificer: Ripperdoc",
+   "ramCost": 4,
+   "effect": "Nanites repair tissue and cybernetics on a creature within 30 ft, restoring 4d8 HP and ending one of these conditions: blinded, deafened, poisoned or paralyzed.",
+   "price": 15000,
+   "dropChance": 2.0,
+   "maxSlot": 5,
+   "upcasts": {
+    "5": "Healing increases to 6d8 and may end up to 2 listed conditions."
+   },
+   "notes": ""
+  },
+  {
+   "name": "Experimental Prototype",
+   "category": "Ripperdoc Procedure / Ultimate",
+   "access": "Artificer: Ripperdoc",
+   "ramCost": 5,
+   "effect": "Install a temporary combat prototype in one willing ally for 1 minute. It gains +2 AC, +2 to weapon attack rolls and 20 temporary HP. The prototype shuts down when the effect ends.",
+   "price": 25000,
+   "dropChance": 0.5,
+   "maxSlot": 5,
+   "upcasts": {},
+   "notes": "Exclusive to Ripperdoc; no higher slot exists."
   }
  ],
  "augments": [

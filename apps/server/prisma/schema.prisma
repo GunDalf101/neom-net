@@ -169,7 +169,7 @@ model Character {
   salary           Int     @default(3000)
   /// Savings account: the balance left when a session ends is swept here. Shopping and bills use `credits` (the balance).
   savings          Int     @default(0)
-  /// Netrunner: the DM decides who casts shards (hacks). RAM is the spell level: slots per level, as in 5e.
+  /// Netrunner: the DM decides who casts shards (hacks). 1 RAM = one slot level (1..5): slots per level, as in 5e.
   /// `shardSlots` = {"1": 4, "2": 2} slots owned; `shardSlotsUsed` = spent since the last long rest.
   isNetrunner      Boolean @default(false)
   shardSlots       Json    @default("{}")
@@ -445,23 +445,27 @@ model PendingAction {
 // Progression
 // ============================================================
 
-/// Netrunner shard (hack / spell): a row of the Neo City Netrunner Spellbook, editable by the DM.
+/// Netrunner shard (hack): a row of the Neon City Hacking Shard Database, editable by the DM.
 model ShardDefinition {
   id               String   @id @default(cuid())
   campaignId       String
   campaign         Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   name             String
-  /// offensive | defensive | illusionist | controller | booster
-  school           String
-  tier             Int      @default(1)
-  action           String   @default("Action")
-  range            String   @default("")
-  duration         String   @default("")
+  /// Free text ("Control / Combat"); the first part groups it.
+  category         String   @default("Combat")
+  /// "ALL" or the class it is exclusive to.
+  access           String   @default("ALL")
+  /// Shard level = base RAM cost = lowest slot that runs it.
   ramCost          Int      @default(1)
   effect           String   @default("")
-  /// The 5e spell it mirrors, for rules lookups.
-  equivalent       String   @default("")
-  description      String   @default("")
+  price            Int      @default(0)
+  /// Loot drop chance, percent.
+  dropChance       Float    @default(0)
+  /// Highest slot it can be run from.
+  maxSlot          Int      @default(5)
+  /// {"3": "Damage increases to 4d6"}: effect per higher slot.
+  upcasts          Json     @default("{}")
+  notes            String   @default("")
   visibleToPlayers Boolean  @default(true)
   sortOrder        Int      @default(0)
   createdAt        DateTime @default(now())

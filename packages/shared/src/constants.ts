@@ -422,17 +422,28 @@ export const CREW_HEALTH_META: Record<"healthy" | "wounded" | "critical" | "down
 };
 
 // ---------- Netrunner shards (hacks) ----------
-export const SHARD_SCHOOLS = ["offensive", "defensive", "illusionist", "controller", "booster"] as const;
-export type ShardSchool = (typeof SHARD_SCHOOLS)[number];
-export const SHARD_SCHOOL_META: Record<ShardSchool, { label: string; icon: string; color: string; blurb: string }> = {
-  offensive: { label: "Offensive", icon: "zap", color: "crimson", blurb: "Burn, spike and crash the target." },
-  defensive: { label: "Defensive", icon: "shield", color: "blue", blurb: "Firewalls, patches and restores." },
-  illusionist: { label: "Illusionist", icon: "eye-off", color: "violet", blurb: "Deepfakes, phantoms and cloaks." },
-  controller: { label: "Controller", icon: "joystick", color: "amber", blurb: "Hijack machines and lock people down." },
-  booster: { label: "Booster", icon: "rocket", color: "lime", blurb: "Overclock yourself and the crew." },
+/** Highest RAM slot in the Neon City hacking rules: 1 RAM = one slot level. */
+export const SHARD_MAX_LEVEL = 5;
+/** Presentation of a shard's primary category (the part before any " / "). Categories are free text, so unknown ones fall back. */
+export const SHARD_CATEGORY_META: Record<string, { label: string; icon: string; color: string }> = {
+  covert: { label: "Covert", icon: "eye-off", color: "blue" },
+  control: { label: "Control", icon: "joystick", color: "amber" },
+  combat: { label: "Combat", icon: "zap", color: "crimson" },
+  illusion: { label: "Illusion", icon: "ghost", color: "violet" },
+  ultimate: { label: "Ultimate", icon: "skull", color: "magenta" },
+  "social engineering": { label: "Social Engineering", icon: "megaphone", color: "lime" },
+  "ripperdoc procedure": { label: "Ripperdoc", icon: "syringe", color: "ok" },
+  support: { label: "Support", icon: "shield", color: "cyan" },
 };
+export function shardCategory(category: string): { key: string; label: string; icon: string; color: string } {
+  const primary = (category.split("/")[0] ?? "").trim();
+  const key = primary.toLowerCase();
+  return { key, ...(SHARD_CATEGORY_META[key] ?? { label: primary || "Other", icon: "binary", color: "cyan" }) };
+}
+/** True when anyone may learn the shard (no class named in the Class / Access column). */
+export const shardOpenAccess = (access: string) => access.trim() === "" || access.trim().toUpperCase() === "ALL";
 
-/** 5e full-caster spell slots by character level (index 0 = level 1): slots for spell levels 1..9. RAM level = spell level. */
+/** 5e full-caster spell slots by character level (index 0 = level 1). RAM level = spell level; only the first SHARD_MAX_LEVEL levels exist here. */
 export const FULL_CASTER_SLOTS: readonly (readonly number[])[] = [
   [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
   [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
@@ -442,14 +453,14 @@ export type ShardSlots = Record<string, number>;
 /** Slots a full caster of this character level has, keyed by RAM level. */
 export function casterSlots(level: number): ShardSlots {
   const row = FULL_CASTER_SLOTS[Math.max(1, Math.min(20, level)) - 1] ?? [];
-  return Object.fromEntries(row.map((n, i) => [String(i + 1), n]));
+  return Object.fromEntries(row.slice(0, SHARD_MAX_LEVEL).map((n, i) => [String(i + 1), n]));
 }
 /** Free slots at one RAM level. */
 export function slotsFree(slots: ShardSlots, used: ShardSlots, level: number): number {
   return Math.max(0, (slots[String(level)] ?? 0) - (used[String(level)] ?? 0));
 }
-/** Lowest RAM level at or above `level` with a free slot, or null. Tier 0 shards (cantrips) need none. */
-export function lowestFreeSlot(slots: ShardSlots, used: ShardSlots, level: number): number | null {
-  for (let l = Math.max(1, level); l <= 9; l++) if (slotsFree(slots, used, l) > 0) return l;
+/** Lowest RAM level from `level` up to `max` (the shard's maximum casting slot) with a free slot, or null. */
+export function lowestFreeSlot(slots: ShardSlots, used: ShardSlots, level: number, max: number = SHARD_MAX_LEVEL): number | null {
+  for (let l = Math.max(1, level); l <= Math.min(max, SHARD_MAX_LEVEL); l++) if (slotsFree(slots, used, l) > 0) return l;
   return null;
 }
