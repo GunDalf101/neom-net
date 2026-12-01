@@ -16,3 +16,5 @@ apps/web/dev-dist/
 # Source spreadsheets dropped in the root live under docs/catalog once converted
 /*.xlsx
 /*.docx
+
+__pycache__/
