@@ -123,12 +123,19 @@ function EntryEditor({ campaignId, open, entry, defaultKind, onClose }: { campai
   if (!open) return null;
   const meta = ENCYCLOPEDIA_KIND_META[form.kind];
   const linkOptions = form.kind === "npc" ? (npcs.data ?? []).map((n) => ({ id: n.id, label: n.name })) : form.kind === "item" ? (items.data ?? []).map((d) => ({ id: d.id, label: d.name })) : [];
-  /** Picking an NPC or item pre-fills the name and text so the entry can be published in one click. */
+  const sourceOf = (refId: string | null) => (refId ? (npcs.data?.find((x) => x.id === refId) ?? items.data?.find((x) => x.id === refId) ?? null) : null);
+  const linkedSource = sourceOf(form.refId);
+  /**
+   * Picking an NPC or item fills the name and text so the entry can be published in one click. The name always
+   * follows the sheet picked; the text does too unless the DM wrote their own (anything that is not the previous
+   * sheet's description), which is never overwritten: the "Use the sheet's description" button does that on demand.
+   */
   const link = (refId: string) => {
-    const n = npcs.data?.find((x) => x.id === refId);
-    const d = items.data?.find((x) => x.id === refId);
-    const src = n ?? d;
-    setForm({ ...form, refId: refId || null, name: form.name || src?.name || "", body: form.body || src?.description || "" });
+    const prev = sourceOf(form.refId);
+    const src = sourceOf(refId);
+    if (!src) return setForm({ ...form, refId: null });
+    const bodyIsAuto = !form.body.trim() || form.body === (prev?.description ?? "");
+    setForm({ ...form, refId, name: src.name, body: bodyIsAuto ? src.description || form.body : form.body });
   };
   return (
     <Modal open={open} onClose={onClose} title={entry ? `Edit ${meta.singular}` : `New ${meta.singular}`} color={meta.color}>
@@ -172,6 +179,14 @@ function EntryEditor({ campaignId, open, entry, defaultKind, onClose }: { campai
         <Field label="Entry">
           <Textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} className="min-h-[140px]" placeholder="What the crew knows (or will know)…" />
         </Field>
+        {linkedSource?.description && linkedSource.description !== form.body && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="entry-use-linked">
+            <span>Your text is kept. {linkedSource.name} has its own description.</span>
+            <Button size="xs" variant="ghost" icon="refresh-cw" onClick={() => setForm({ ...form, body: linkedSource.description })}>
+              Use the sheet's description
+            </Button>
+          </div>
+        )}
         <Toggle on={form.visibleToPlayers} onChange={(v) => setForm({ ...form, visibleToPlayers: v })} color={meta.color} label={form.visibleToPlayers ? "Published: every player can read it" : "Hidden: only you see it until you publish"} />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
