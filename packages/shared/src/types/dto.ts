@@ -108,7 +108,8 @@ export interface CharacterCore {
   /** Netrunner: can cast shards (DM decides). RAM level = spell level; slots per level refill on a long rest. */
   isNetrunner: boolean;
   shardSlots: Record<string, number>;
-  shardSlotsUsed: Record<string, number>;
+  /** RAM spent from the pool the slots convert to (`ramPool(shardSlots)`). */
+  ramUsed: number;
   /** Shard definitions this character knows. */
   shardIds: string[];
   /** Custom counters on this sheet (followers, ki…), defined by the DM. */

@@ -82,7 +82,7 @@ export function toCharacterCore(c: Prisma.CharacterGetPayload<Record<string, nev
     trackers: arr<TrackerDto>(c.trackers),
     isNetrunner: c.isNetrunner,
     shardSlots: obj<Record<string, number>>(c.shardSlots, {}),
-    shardSlotsUsed: obj<Record<string, number>>(c.shardSlotsUsed, {}),
+    ramUsed: c.ramUsed,
     shardIds: arr<string>(c.shardIds),
     version: c.version,
     createdAt: iso(c.createdAt),

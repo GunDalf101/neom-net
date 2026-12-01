@@ -1,4 +1,4 @@
-import { lowestFreeSlot, slotsFree, type CharacterView, type ShardCastInput, type ShardDto, type ShardInput, type ShardSlots } from "@neom/shared";
+import { ramPool, type CharacterView, type ShardCastInput, type ShardDto, type ShardInput, type ShardSlots } from "@neom/shared";
 import { prisma } from "../db.js";
 import { forbidden, notFound, ruleViolation } from "../errors.js";
 import { emitCharacterUpdated, emitToCampaign } from "../realtime/io.js";
@@ -78,20 +78,20 @@ export async function castShard(characterId: string, userId: string, input: Shar
   if (!shard) throw notFound("Shard");
   const known = ((character.shardIds as unknown as string[]) ?? []).includes(shard.id);
   if (!known && !membership.isDm) throw ruleViolation(`${character.name} does not know ${shard.name}`);
-  // 1 RAM = one slot level. A shard burns a slot of its level or higher, up to its maximum casting slot.
+  // Slots only size the RAM pool. A shard costs its level in RAM, or more when upcast, up to its maximum casting slot.
   const level = shard.ramCost;
   const max = Math.max(level, shard.maxSlot);
   const upcasts = (shard.upcasts as Record<string, string> | null) ?? {};
-  const slots = (character.shardSlots as ShardSlots | null) ?? {};
-  const used = (character.shardSlotsUsed as ShardSlots | null) ?? {};
+  const pool = ramPool((character.shardSlots as ShardSlots | null) ?? {});
+  const left = Math.max(0, pool - character.ramUsed);
   let slot: number | null = null;
   if (level > 0) {
-    if (input.slotLevel !== undefined && input.slotLevel < level) throw ruleViolation(`${shard.name} needs a level ${level} RAM slot or higher`);
-    if (input.slotLevel !== undefined && input.slotLevel > max) throw ruleViolation(`${shard.name} cannot be run above a level ${max} slot`);
-    slot = input.slotLevel ?? lowestFreeSlot(slots, used, level, max);
-    if (slot === null || slotsFree(slots, used, slot) <= 0) throw ruleViolation(input.slotLevel ? `No level ${input.slotLevel} RAM slot left` : max > level ? `No RAM slot of level ${level} to ${max} left` : `No level ${level} RAM slot left`, { level, max, slots, used });
-    // Optimistic on the sheet version: two casts racing cannot spend the same slot.
-    const spent = await prisma.character.updateMany({ where: { id: characterId, version: character.version }, data: { shardSlotsUsed: { ...used, [String(slot)]: (used[String(slot)] ?? 0) + 1 }, version: { increment: 1 } } });
+    if (input.slotLevel !== undefined && input.slotLevel < level) throw ruleViolation(`${shard.name} costs at least ${level} RAM`);
+    if (input.slotLevel !== undefined && input.slotLevel > max) throw ruleViolation(`${shard.name} cannot be run above level ${max}`);
+    slot = input.slotLevel ?? level;
+    if (slot > left) throw ruleViolation(`Not enough RAM: ${shard.name}${slot > level ? ` at level ${slot}` : ""} costs ${slot}, ${left} of ${pool} left`, { cost: slot, left, pool });
+    // Optimistic on the sheet version: two casts racing cannot spend the same RAM.
+    const spent = await prisma.character.updateMany({ where: { id: characterId, version: character.version }, data: { ramUsed: { increment: slot }, version: { increment: 1 } } });
     if (spent.count === 0) throw ruleViolation("The sheet changed while casting: try again");
   }
   // Upcast rows are cumulative in the database: the row of the slot spent is the whole upgrade.

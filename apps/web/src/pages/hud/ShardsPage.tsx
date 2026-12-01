@@ -1,4 +1,4 @@
-import { SHARD_MAX_LEVEL, casterSlots, lowestFreeSlot, shardCategory, shardOpenAccess, slotsFree, type ShardDto } from "@neom/shared";
+import { SHARD_MAX_LEVEL, casterSlots, ramPool, shardCategory, shardOpenAccess, type ShardDto } from "@neom/shared";
 import clsx from "clsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -9,8 +9,9 @@ import { useHud } from "./HudShell";
 
 /**
  * Netrunner shards (hacks). Players only reach this tab when the DM has made their character a netrunner; they see
- * the shards they know and run them from RAM slots (1 RAM = one slot level, 5e slot rules). The DM uses the same page
- * to switch the role on, set the slots and choose which shards the character knows.
+ * the shards they know and run them from a RAM pool. The DM gives spell slots per level; they convert to RAM (a slot
+ * is worth its level: one L1 and one L2 slot = 3 RAM) and the player spends that pool however they like. The DM uses
+ * the same page to switch the role on, set the slots and choose which shards the character knows.
  */
 export function ShardsPage() {
   const { view, campaign, isDm } = useHud();
@@ -37,9 +38,9 @@ export function ShardsPage() {
   const categories = [...new Map(pool.map((s) => [shardCategory(s.category).key, shardCategory(s.category)])).values()];
   const accesses = [...new Set(pool.map((s) => s.access))].sort();
   const slots = c.shardSlots;
-  const used = c.shardSlotsUsed;
-  const levels = Object.keys(slots).map(Number).filter((l) => (slots[String(l)] ?? 0) > 0).sort((a, b) => a - b);
-  const anyUsed = Object.values(used).some((n) => n > 0);
+  const ram = ramPool(slots);
+  const left = Math.max(0, ram - c.ramUsed);
+  const anyUsed = c.ramUsed > 0;
   const setSlot = (level: number, n: number) => update.mutate({ shardSlots: { ...slots, [String(level)]: n } });
   const setKnown = (ids: string[]) => update.mutate({ shardIds: ids });
   const toggleKnown = (id: string) => setKnown(known.has(id) ? c.shardIds.filter((x) => x !== id) : [...c.shardIds, id]);
@@ -50,28 +51,29 @@ export function ShardsPage() {
     <div className="mx-auto max-w-[1200px] space-y-3" data-testid="shards-page">
       <section className="hud-panel flex flex-wrap items-center gap-3 px-3 py-2" style={{ ["--panel-accent" as string]: "var(--color-violet)" }}>
         <span className="font-display text-[1.1rem] font-black uppercase tracking-[0.08em] text-violet glow-text">Shards</span>
-        <span className="text-xs text-muted">{c.isNetrunner ? `${view.shards.length} known · 1 RAM = one slot level; slots come back on a long rest` : `${c.name} is not a netrunner`}</span>
+        <span className="text-xs text-muted">{c.isNetrunner ? `${view.shards.length} known · a shard costs its level in RAM, more when upcast; RAM comes back on a long rest` : `${c.name} is not a netrunner`}</span>
         <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 border border-cyan/50 bg-bg-0/60 px-3 py-1" data-testid="ram-meter">
           <Icon name="memory-stick" size={14} className="text-cyan" />
-          {levels.length === 0 && <span className="text-xs text-muted">no RAM slots{isDm ? ": set them below" : ""}</span>}
-          {levels.map((l) => {
-            const free = slotsFree(slots, used, l);
-            return (
-              <span key={l} className="flex items-center gap-1" title={`Level ${l} RAM: ${free} of ${slots[String(l)]} slots free`} data-testid={`ram-level-${l}`}>
-                <span className="font-display text-[0.55rem] tracking-wider text-muted">L{l}</span>
-                <span className="flex gap-0.5">
-                  {Array.from({ length: slots[String(l)] ?? 0 }, (_, i) => (
-                    <span key={i} className={clsx("inline-block h-2.5 w-2.5 border", i < free ? "border-cyan bg-cyan shadow-[0_0_6px_var(--color-cyan)]" : "border-line-2 bg-transparent")} />
-                  ))}
-                </span>
+          {ram === 0 ? (
+            <span className="text-xs text-muted">no RAM{isDm ? ": set the slots below" : ""}</span>
+          ) : (
+            <>
+              <span className="font-display text-[0.55rem] tracking-wider text-muted">RAM</span>
+              <span className="flex flex-wrap gap-0.5" title={`${left} of ${ram} RAM left`}>
+                {Array.from({ length: ram }, (_, i) => (
+                  <span key={i} className={clsx("inline-block h-2.5 w-2.5 border", i < left ? "border-cyan bg-cyan shadow-[0_0_6px_var(--color-cyan)]" : "border-line-2 bg-transparent")} />
+                ))}
               </span>
-            );
-          })}
+              <span className="num text-[0.8rem] font-bold text-cyan" data-testid="ram-left">
+                {left} / {ram}
+              </span>
+            </>
+          )}
         </span>
         {isDm && (
           <span className="flex flex-wrap items-center gap-2 text-xs" data-testid="shard-dm-tools">
             <Toggle on={c.isNetrunner} onChange={(v) => update.mutate({ isNetrunner: v })} color="violet" label={c.isNetrunner ? "Netrunner" : "Not a netrunner"} />
-            <Button size="xs" variant="ghost" icon="rotate-ccw" disabled={!anyUsed || update.isPending} onClick={() => update.mutate({ shardSlotsUsed: {} })}>
+            <Button size="xs" variant="ghost" icon="rotate-ccw" disabled={!anyUsed || update.isPending} onClick={() => update.mutate({ ramUsed: 0 })}>
               Refill RAM
             </Button>
           </span>
@@ -81,19 +83,20 @@ export function ShardsPage() {
       {isDm && c.isNetrunner && (
         <div className="hud-panel flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-xs" style={{ ["--panel-accent" as string]: "var(--color-crimson)" }} data-testid="slot-editor">
           <span className="font-display text-[0.5rem] tracking-[0.2em] text-crimson">DM</span>
-          <span className="text-muted">RAM slots per level (a level 2 slot is 2 RAM)</span>
+          <span className="text-muted">Spell slots per level: they convert to RAM (a level 2 slot is 2 RAM)</span>
           {Array.from({ length: SHARD_MAX_LEVEL }, (_, i) => i + 1).map((l) => (
             <label key={l} className="flex items-center gap-1 text-muted">
               L{l}
               <input className="valbox !text-[0.8rem] w-10" key={`s${l}-${slots[String(l)] ?? 0}`} defaultValue={slots[String(l)] ?? 0} inputMode="numeric" aria-label={`Level ${l} RAM slots`} data-testid={`slot-max-${l}`} onBlur={(e) => { const n = Math.min(20, Number(e.target.value.replace(/[^0-9]/g, "")) || 0); if (n !== (slots[String(l)] ?? 0)) setSlot(l, n); }} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
             </label>
           ))}
-          <Button size="xs" color="violet" icon="wand-sparkles" disabled={update.isPending} title={`5e full-caster slots for a level ${c.level} character, up to level ${SHARD_MAX_LEVEL}`} onClick={() => update.mutate({ shardSlots: casterSlots(c.level), shardSlotsUsed: {} })} data-testid="slot-preset">
+          <Button size="xs" color="violet" icon="wand-sparkles" disabled={update.isPending} title={`5e full-caster slots for a level ${c.level} character, up to level ${SHARD_MAX_LEVEL}`} onClick={() => update.mutate({ shardSlots: casterSlots(c.level), ramUsed: 0 })} data-testid="slot-preset">
             Full caster · level {c.level}
           </Button>
+          <span className="num ml-auto font-bold text-cyan" data-testid="slot-pool">= {ram} RAM</span>
         </div>
       )}
-      {isDm && !c.isNetrunner && <div className="border border-amber/50 bg-amber/5 px-3 py-2 text-xs text-amber">Switch "Netrunner" on to give {c.name} this tab, RAM slots and shards. Players who are not netrunners never see any of it.</div>}
+      {isDm && !c.isNetrunner && <div className="border border-amber/50 bg-amber/5 px-3 py-2 text-xs text-amber">Switch "Netrunner" on to give {c.name} this tab, a RAM pool and shards. Players who are not netrunners never see any of it.</div>}
 
       <div className="space-y-1.5">
         <FilterBar search={search} onSearch={setSearch} placeholder="Search shards…" count={list.length} total={pool.length} dirty={Boolean(search || category || level || access)} onReset={() => { setSearch(""); setCategory(""); setLevel(""); setAccess(""); }} testId="shard-filters">
@@ -140,9 +143,8 @@ export function ShardsPage() {
           const isKnown = known.has(s.id);
           const base = s.ramCost;
           const max = Math.max(base, s.maxSlot);
-          const slot = base === 0 ? 0 : lowestFreeSlot(slots, used, base, max);
-          const short = slot === null;
-          const upcasts = base === 0 ? [] : levels.filter((l) => l > (slot ?? base) && l <= max && slotsFree(slots, used, l) > 0);
+          const short = base > left;
+          const upcasts = base === 0 ? [] : Array.from({ length: Math.max(0, max - base) }, (_, i) => base + 1 + i).filter((l) => l <= left);
           const upcastRows = Object.entries(s.upcasts).sort(([x], [y]) => Number(x) - Number(y));
           return (
             <article key={s.id} className={clsx("hud-panel min-w-0 overflow-hidden", open && "lit", isDm && scope === "all" && !isKnown && "opacity-70")} style={{ ["--panel-accent" as string]: `var(--color-${m.color})` }} data-testid="shard-card" data-known={isKnown}>
@@ -157,7 +159,7 @@ export function ShardsPage() {
                     {!shardOpenAccess(s.access) && <span className="text-amber" data-testid="shard-access"> · {s.access}</span>}
                   </span>
                 </span>
-                <Badge color={short ? "crimson" : base === 0 ? "ok" : "cyan"} title={base === 0 ? "Needs no RAM slot" : max > base ? `Needs a RAM slot of level ${base} to ${max}` : `Needs a level ${base} RAM slot`}>{base === 0 ? "free" : `RAM ${base}`}</Badge>
+                <Badge color={short ? "crimson" : base === 0 ? "ok" : "cyan"} title={base === 0 ? "Costs no RAM" : max > base ? `Costs ${base} RAM, up to ${max} when upcast` : `Costs ${base} RAM`}>{base === 0 ? "free" : `RAM ${base}`}</Badge>
               </button>
               {!open && s.effect && (
                 <div className="px-2.5 pb-2">
@@ -171,7 +173,7 @@ export function ShardsPage() {
                     <dl className="grid grid-cols-[3.2rem_1fr] gap-x-2 gap-y-1 border-t border-line/40 pt-2" data-testid="shard-upcasts">
                       {upcastRows.map(([l, text]) => (
                         <div key={l} className="contents">
-                          <dt className={clsx("num font-bold", slotsFree(slots, used, Number(l)) > 0 ? "text-violet" : "text-dim")} title={`Run from a level ${l} slot (${l} RAM)`}>
+                          <dt className={clsx("num font-bold", Number(l) <= left ? "text-violet" : "text-dim")} title={`Run at level ${l} for ${l} RAM`}>
                             RAM {l}
                           </dt>
                           <dd className="text-muted">{text}</dd>
@@ -180,7 +182,7 @@ export function ShardsPage() {
                     </dl>
                   )}
                   <dl className="grid grid-cols-[5.5rem_1fr] gap-y-0.5 border-t border-line/40 pt-2">
-                    <dt className="text-muted">Max slot</dt>
+                    <dt className="text-muted">Max level</dt>
                     <dd className="text-text">{max > base ? `level ${max} (upcast +${max - base})` : `level ${max} (no upcast)`}</dd>
                     <dt className="text-muted">Access</dt>
                     <dd className="text-text">{shardOpenAccess(s.access) ? "Everyone" : s.access}</dd>
@@ -209,12 +211,12 @@ export function ShardsPage() {
                 {c.isNetrunner && (isKnown || isDm) && canCast && (
                   <>
                     {open && upcasts.map((l) => (
-                      <Button key={l} size="xs" variant="ghost" color="violet" disabled={cast.isPending} title={`Upcast with a level ${l} slot (${l} RAM)${s.upcasts[String(l)] ? `: ${s.upcasts[String(l)]}` : ""}`} onClick={() => cast.mutate({ shardId: s.id, slotLevel: l })} data-testid={`shard-upcast-${l}`}>
-                        L{l}
+                      <Button key={l} size="xs" variant="ghost" color="violet" disabled={cast.isPending} title={`Upcast to level ${l} for ${l} RAM${s.upcasts[String(l)] ? `: ${s.upcasts[String(l)]}` : ""}`} onClick={() => cast.mutate({ shardId: s.id, slotLevel: l })} data-testid={`shard-upcast-${l}`}>
+                        {l} RAM
                       </Button>
                     ))}
-                    <Button size="xs" variant="solid" color="violet" icon="zap" disabled={short || cast.isPending} title={short ? (max > base ? `No RAM slot of level ${base} to ${max} left` : `No level ${base} RAM slot left`) : slot ? `Spends a level ${slot} slot (${slot} RAM)` : "Needs no slot"} onClick={() => cast.mutate({ shardId: s.id })} data-testid="shard-cast">
-                      {short ? "No slot" : slot && slot > base ? `Run · L${slot}` : "Run"}
+                    <Button size="xs" variant="solid" color="violet" icon="zap" disabled={short || cast.isPending} title={short ? `Not enough RAM: costs ${base}, ${left} left` : base ? `Spends ${base} RAM` : "Costs no RAM"} onClick={() => cast.mutate({ shardId: s.id })} data-testid="shard-cast">
+                      {short ? "No RAM" : "Run"}
                     </Button>
                   </>
                 )}

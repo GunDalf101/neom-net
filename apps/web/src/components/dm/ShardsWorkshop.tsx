@@ -74,7 +74,7 @@ export function ShardsWorkshop({ campaignId }: { campaignId: string }) {
                   </span>
                 </span>
                 {!s.visibleToPlayers && <Badge color="crimson">hidden</Badge>}
-                <Badge color={s.ramCost === 0 ? "ok" : "cyan"} title={`Level ${s.ramCost}: needs a RAM slot of level ${s.ramCost}${s.maxSlot > s.ramCost ? ` to ${s.maxSlot}` : ""}`}>{s.ramCost === 0 ? "free" : `RAM ${s.ramCost}`}</Badge>
+                <Badge color={s.ramCost === 0 ? "ok" : "cyan"} title={`Level ${s.ramCost}: costs ${s.ramCost} RAM${s.maxSlot > s.ramCost ? `, up to ${s.maxSlot} when upcast` : ""}`}>{s.ramCost === 0 ? "free" : `RAM ${s.ramCost}`}</Badge>
               </button>
             );
           })}
@@ -110,10 +110,10 @@ export function ShardsWorkshop({ campaignId }: { campaignId: string }) {
                   ))}
                 </datalist>
               </Field>
-              <Field label="Level (RAM)" hint="Slot level it needs">
+              <Field label="Level (RAM)" hint="RAM it costs">
                 <Input type="number" min={0} max={SHARD_MAX_LEVEL} value={form.ramCost} onChange={(e) => set("ramCost", Math.max(0, Math.min(SHARD_MAX_LEVEL, Number(e.target.value))))} />
               </Field>
-              <Field label="Max casting slot" hint="Highest slot for upcasting">
+              <Field label="Max casting level" hint="Highest upcast">
                 <Select value={maxSlot} onChange={(e) => set("maxSlot", Number(e.target.value))}>
                   {LEVELS.filter((l) => l >= Math.max(1, form.ramCost)).map((l) => (
                     <option key={l} value={l}>
@@ -134,8 +134,8 @@ export function ShardsWorkshop({ campaignId }: { campaignId: string }) {
               <Textarea value={form.effect} onChange={(e) => set("effect", e.target.value)} className="min-h-[90px]" />
             </Field>
             {upcastLevels.map((l) => (
-              <Field key={l} label={`Upcast · level ${l} slot (${l} RAM)`}>
-                <Input value={form.upcasts[String(l)] ?? ""} onChange={(e) => set("upcasts", { ...form.upcasts, [String(l)]: e.target.value })} placeholder="Leave empty if this slot adds nothing" data-testid={`upcast-input-${l}`} />
+              <Field key={l} label={`Upcast · level ${l} (${l} RAM)`}>
+                <Input value={form.upcasts[String(l)] ?? ""} onChange={(e) => set("upcasts", { ...form.upcasts, [String(l)]: e.target.value })} placeholder="Leave empty if this level adds nothing" data-testid={`upcast-input-${l}`} />
               </Field>
             ))}
             <Field label="Special rules / notes">

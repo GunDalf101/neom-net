@@ -455,12 +455,7 @@ export function casterSlots(level: number): ShardSlots {
   const row = FULL_CASTER_SLOTS[Math.max(1, Math.min(20, level)) - 1] ?? [];
   return Object.fromEntries(row.slice(0, SHARD_MAX_LEVEL).map((n, i) => [String(i + 1), n]));
 }
-/** Free slots at one RAM level. */
-export function slotsFree(slots: ShardSlots, used: ShardSlots, level: number): number {
-  return Math.max(0, (slots[String(level)] ?? 0) - (used[String(level)] ?? 0));
-}
-/** Lowest RAM level from `level` up to `max` (the shard's maximum casting slot) with a free slot, or null. */
-export function lowestFreeSlot(slots: ShardSlots, used: ShardSlots, level: number, max: number = SHARD_MAX_LEVEL): number | null {
-  for (let l = Math.max(1, level); l <= Math.min(max, SHARD_MAX_LEVEL); l++) if (slotsFree(slots, used, l) > 0) return l;
-  return null;
+/** RAM pool the slots convert to: every slot is worth its level (one L1 and one L2 slot = 3 RAM), spent freely. */
+export function ramPool(slots: ShardSlots): number {
+  return Object.entries(slots).reduce((sum, [level, n]) => sum + Number(level) * Math.max(0, n), 0);
 }

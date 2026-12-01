@@ -181,7 +181,8 @@ export const UpdateCharacterSchema = CharacterIdentitySchema.partial().extend({
   /** DM only: whether this character casts netrunner shards, their RAM slots per level (5e spell slots) and the shards they know. */
   isNetrunner: z.boolean().optional(),
   shardSlots: ShardSlotsSchema.optional(),
-  shardSlotsUsed: ShardSlotsSchema.optional(),
+  /** RAM spent since the last long rest (DM: 0 refills the pool). */
+  ramUsed: z.number().int().min(0).max(1000).optional(),
   shardIds: z.array(z.string().min(1)).max(300).optional(),
   /** DM only: the custom trackers on this sheet (replaces the whole list; ids are kept, new ones are assigned). */
   trackers: z.array(TrackerSchema).max(12).optional(),
@@ -328,7 +329,7 @@ export const ShardInputSchema = z.object({
   visibleToPlayers: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(9999).default(0),
 });
-/** `slotLevel` upcasts: spend a higher slot than the shard's RAM level. Omitted = the lowest free slot that fits. */
+/** `slotLevel` upcasts: run the shard at a higher level, for that much RAM. Omitted = its base level. */
 export const ShardCastSchema = z.object({ shardId: z.string().min(1), slotLevel: z.number().int().min(1).max(SHARD_MAX_LEVEL).optional(), note: z.string().max(200).default("") });
 /** DM shop management: the same shelf change for many item definitions at once. */
 export const ItemBulkSchema = z

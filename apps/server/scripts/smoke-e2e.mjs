@@ -384,10 +384,10 @@ console.log("    Trackers: custom counters on a sheet (followers), milestones, r
   view = await dm.call("PATCH", `/api/characters/${charId}`, { trackers: [] });
   check(view.character.trackers.length === 0 && view.derived.skills.persuasion.value === tr_persBefore, "Removing the trackers removes the milestone bonus");
 }
-console.log("    Hacking shards: DM-gated casters, RAM slots (1 RAM = one slot level), upcasts, database CRUD");
+console.log("    Hacking shards: DM-gated casters, slots convert to a RAM pool, upcasts, database CRUD");
 {
   const cast = (who, body) => who.call("POST", `/api/characters/${charId}/shards/cast`, body);
-  await dm.call("PATCH", `/api/characters/${charId}`, { isNetrunner: false, shardIds: [], shardSlots: {}, shardSlotsUsed: {} });
+  await dm.call("PATCH", `/api/characters/${charId}`, { isNetrunner: false, shardIds: [], shardSlots: {}, ramUsed: 0 });
   const sh_book = await dm.call("GET", `/api/campaigns/${cid}/shards`);
   const sh_short = sh_book.find((s) => s.name === "Short Circuit");
   const sh_ping = sh_book.find((s) => s.name === "Ping");
@@ -400,22 +400,24 @@ console.log("    Hacking shards: DM-gated casters, RAM slots (1 RAM = one slot l
   check((await status(() => player.call("PATCH", `/api/characters/${charId}`, { isNetrunner: true }))) === 403, "Players cannot make themselves netrunners (403)");
   check((await status(() => cast(player, { shardId: sh_short.id }))) === 422, "Non-netrunners cannot cast (422)");
   check((await status(() => dm.call("PATCH", `/api/characters/${charId}`, { shardSlots: { 6: 1 } }))) === 400, "No slot above level 5 exists (400)");
-  view = await dm.call("PATCH", `/api/characters/${charId}`, { isNetrunner: true, shardSlots: { 1: 2, 3: 1, 5: 1 }, shardIds: [sh_short.id, sh_ping.id, sh_wipe.id] });
-  check(view.character.isNetrunner && view.character.shardSlots["1"] === 2 && view.character.shardSlots["5"] === 1 && view.shards.length === 3 && view.shards[0].ramCost === 1, "DM makes the character a hack caster with RAM slots (2 × L1, 1 × L3, 1 × L5) and three shards");
+  view = await dm.call("PATCH", `/api/characters/${charId}`, { isNetrunner: true, shardSlots: { 1: 1, 2: 1, 3: 1 }, shardIds: [sh_short.id, sh_ping.id, sh_wipe.id] });
+  check(view.character.isNetrunner && view.character.shardSlots["2"] === 1 && view.character.ramUsed === 0 && view.shards.length === 3 && view.shards[0].ramCost === 1, "DM makes the character a hack caster with one L1, one L2 and one L3 slot (a 6 RAM pool) and three shards");
   check((await player.call("GET", `/api/campaigns/${cid}/shards`)).length >= 38, "The caster's player now sees the database");
   view = await cast(player, { shardId: sh_short.id });
-  check(view.character.shardSlotsUsed["1"] === 1, "A level 1 shard burns a level 1 slot (1 RAM)");
-  check((await status(() => cast(player, { shardId: sh_wipe.id, slotLevel: 1 }))) === 422, "A level 3 shard cannot be run from a level 1 slot (422)");
-  check((await status(() => cast(player, { shardId: sh_ping.id, slotLevel: 5 }))) === 422, "Ping cannot be run above its maximum casting slot, level 3 (422)");
-  view = await cast(player, { shardId: sh_short.id, slotLevel: 3 });
+  check(view.character.ramUsed === 1, "A level 1 shard costs 1 RAM");
+  check((await status(() => cast(player, { shardId: sh_wipe.id, slotLevel: 1 }))) === 422, "A level 3 shard cannot be run for 1 RAM (422)");
+  check((await status(() => cast(player, { shardId: sh_ping.id, slotLevel: 5 }))) === 422, "Ping cannot be run above its maximum casting level, 3 (422)");
+  view = await cast(player, { shardId: sh_short.id, slotLevel: 4 });
   const sh_evt = (await player.call("GET", `/api/campaigns/${cid}/events?limit=5&characterId=${charId}`)).find((e) => e.type === "shard.cast");
-  check(view.character.shardSlotsUsed["3"] === 1 && view.character.shardSlotsUsed["1"] === 1 && /upcast for 3 RAM/.test(sh_evt.summary) && /Upcast \(L3\): Damage increases to 4d6/.test(sh_evt.summary), "Upcasting Short Circuit spends the level 3 slot and the log carries the level 3 upgrade");
-  view = await cast(player, { shardId: sh_wipe.id });
-  check(view.character.shardSlotsUsed["5"] === 1, "With no level 3 slot left, Memory Wipe takes the next free slot up to its maximum (level 5)");
+  check(view.character.ramUsed === 5 && /upcast for 4 RAM/.test(sh_evt.summary) && /Upcast \(L4\): Damage increases to 5d6/.test(sh_evt.summary), "Upcasting Short Circuit to level 4 costs 4 RAM from the pool (no level 4 slot needed) and the log carries the upgrade");
+  check((await status(() => cast(player, { shardId: sh_wipe.id }))) === 422, "1 RAM left: a 3 RAM shard is refused (422)");
   view = await cast(player, { shardId: sh_ping.id });
-  check(view.character.shardSlotsUsed["1"] === 2 && (await status(() => cast(player, { shardId: sh_ping.id }))) === 422, "Slots run out; the next cast is refused (422)");
-  view = await dm.call("PATCH", `/api/characters/${charId}`, { shardSlotsUsed: {} });
-  check(Object.keys(view.character.shardSlotsUsed).length === 0, "DM refills the RAM slots");
+  check(view.character.ramUsed === 6 && (await status(() => cast(player, { shardId: sh_ping.id }))) === 422, "The pool runs dry; the next cast is refused (422)");
+  view = await dm.call("PATCH", `/api/characters/${charId}`, { shardSlots: { 1: 2 } });
+  check(view.character.ramUsed === 2, "Shrinking the slots clamps the RAM spent to the new pool");
+  view = await dm.call("PATCH", `/api/characters/${charId}`, { ramUsed: 0, shardSlots: { 1: 1, 2: 1, 3: 1 } });
+  check(view.character.ramUsed === 0, "DM refills the RAM pool");
+  check((await status(() => player.call("PATCH", `/api/characters/${charId}`, { ramUsed: 0 }))) === 403, "Players cannot refill their own RAM (403)");
   check((await status(() => cast(player, { shardId: sh_other.id }))) === 422, "Unknown shards cannot be cast (422)");
   check((await status(() => player.call("POST", `/api/campaigns/${cid}/shards`, { name: "Nope", category: "Combat" }))) === 403, "Players cannot add shards (403)");
   const sh_new = await dm.call("POST", `/api/campaigns/${cid}/shards`, { name: "E2E Spike", category: "Combat / Test", access: "Netrunner", ramCost: 2, maxSlot: 1, price: 999, dropChance: 2.5, effect: "1d4", upcasts: { 2: "same level", 3: "beyond max" } });
@@ -426,7 +428,7 @@ console.log("    Hacking shards: DM-gated casters, RAM slots (1 RAM = one slot l
   await dm.call("DELETE", `/api/campaigns/${cid}/shards/${sh_new.id}`);
   view = await player.call("GET", `/api/characters/${charId}`);
   check(!view.character.shardIds.includes(sh_new.id) && view.shards.length === 1, "DM removes the custom shard; it leaves the sheet too");
-  await dm.call("PATCH", `/api/characters/${charId}`, { isNetrunner: false, shardIds: [], shardSlots: {}, shardSlotsUsed: {} });
+  await dm.call("PATCH", `/api/characters/${charId}`, { isNetrunner: false, shardIds: [], shardSlots: {}, ramUsed: 0 });
 }
 console.log("    Shop: the NEOM catalog, district-taxed purchases, stock");
 const shop_imported = await dm.call("POST", `/api/campaigns/${cid}/shop/import`, {});
