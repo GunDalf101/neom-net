@@ -9,6 +9,7 @@ import type {
   EquipmentSlot,
   ItemCategory,
   ItemStatus,
+  MapLocationKind,
   MissionKind,
   PlanKind,
   Rarity,
@@ -199,6 +200,35 @@ export interface ShardDto {
   notes: string;
   visibleToPlayers: boolean;
   sortOrder: number;
+}
+
+export interface MapLocationDto {
+  id: string;
+  mapId: string;
+  name: string;
+  kind: MapLocationKind;
+  /** Position as a percentage of the map image. */
+  x: number;
+  y: number;
+  summary: string;
+  controlledBy: string;
+  description: string;
+  visibleToPlayers: boolean;
+}
+export interface CampaignMapDto {
+  id: string;
+  campaignId: string;
+  slug: string;
+  name: string;
+  subtitle: string;
+  description: string;
+  imageUrl: string;
+  /** Image size in pixels, for the aspect ratio before it loads. */
+  width: number;
+  height: number;
+  visibleToPlayers: boolean;
+  sortOrder: number;
+  locations: MapLocationDto[];
 }
 
 export interface CharacterPlanDto {

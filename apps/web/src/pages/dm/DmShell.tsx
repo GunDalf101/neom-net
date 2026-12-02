@@ -22,6 +22,7 @@ const NAV = [
   { to: "rules", label: "Rules", icon: "git-fork" },
   { to: "npcs", label: "NPCs", icon: "users-round" },
   { to: "missions", label: "Missions & lore", icon: "target" },
+  { to: "maps", label: "Maps", icon: "map" },
   { to: "events", label: "Event log", icon: "scroll-text" },
   { to: "settings", label: "Settings", icon: "settings" },
 ];

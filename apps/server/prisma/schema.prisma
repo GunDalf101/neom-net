@@ -54,6 +54,7 @@ model Campaign {
   rules           RuleDefinition[]
   abilities       AbilityDefinition[]
   shardDefinitions ShardDefinition[]
+  maps            CampaignMap[]
   npcs            NpcDefinition[]
   encounters      Encounter[]
   missions        Mission[]
@@ -472,6 +473,46 @@ model ShardDefinition {
 
   @@unique([campaignId, name])
   @@index([campaignId])
+}
+
+/// City map: an image with clickable locations. The DM edits them; players read the published ones.
+model CampaignMap {
+  id               String        @id @default(cuid())
+  campaignId       String
+  campaign         Campaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  /// Stable key of a built-in map ("neon-city-wca", "dogtown").
+  slug             String
+  name             String
+  subtitle         String        @default("")
+  description      String        @default("")
+  imageUrl         String
+  width            Int           @default(1536)
+  height           Int           @default(1024)
+  visibleToPlayers Boolean       @default(true)
+  sortOrder        Int           @default(0)
+  createdAt        DateTime      @default(now())
+  locations        MapLocation[]
+
+  @@unique([campaignId, slug])
+  @@index([campaignId])
+}
+
+model MapLocation {
+  id               String      @id @default(cuid())
+  mapId            String
+  map              CampaignMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  name             String
+  kind             String      @default("landmark")
+  /// Percent of the image width / height.
+  x                Float
+  y                Float
+  summary          String      @default("")
+  controlledBy     String      @default("")
+  description      String      @default("")
+  visibleToPlayers Boolean     @default(true)
+  createdAt        DateTime    @default(now())
+
+  @@index([mapId])
 }
 
 model AbilityDefinition {

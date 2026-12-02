@@ -125,6 +125,7 @@ export function useCampaignRealtime(campaignId: string | undefined, currentUserI
         plans: qk.plans(campaignId),
         factions: qk.factions(campaignId),
         shards: qk.shards(campaignId),
+        maps: qk.maps(campaignId),
       };
       const key = map[kind];
       if (key) invalidate(key);

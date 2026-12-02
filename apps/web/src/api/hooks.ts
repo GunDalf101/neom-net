@@ -28,6 +28,10 @@ import type {
   ItemBulkInput,
   ShardDto,
   ShardInput,
+  CampaignMapDto,
+  MapInput,
+  MapLocationDto,
+  MapLocationInput,
   HpActionInput,
   ItemActionInput,
   ItemDefinitionDto,
@@ -100,6 +104,7 @@ export const qk = {
   pushConfig: ["push", "config"] as const,
   factions: (cid: string) => ["factions", cid] as const,
   shards: (cid: string) => ["shards", cid] as const,
+  maps: (cid: string) => ["maps", cid] as const,
   reputation: (characterId: string) => ["reputation", characterId] as const,
   shared: (token: string) => ["shared", token] as const,
   claim: (token: string) => ["claim", token] as const,
@@ -423,6 +428,24 @@ export function useSaveShard(cid: string) {
 export function useDeleteShard(cid: string) {
   const qc = useQueryClient();
   return useMutation(withToast({ mutationFn: (id: string) => api.delete(`/campaigns/${cid}/shards/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: qk.shards(cid) }) }));
+}
+export const useMaps = (cid: string) => useQuery({ queryKey: qk.maps(cid), queryFn: () => api.get<CampaignMapDto[]>(`/campaigns/${cid}/maps`) });
+export function useSaveMap(cid: string) {
+  const qc = useQueryClient();
+  return useMutation(withToast({ mutationFn: ({ id, body }: { id: string; body: MapInput }) => api.put<CampaignMapDto>(`/campaigns/${cid}/maps/${id}`, body), onSuccess: () => qc.invalidateQueries({ queryKey: qk.maps(cid) }) }));
+}
+export function useSaveMapLocation(cid: string) {
+  const qc = useQueryClient();
+  return useMutation(
+    withToast({
+      mutationFn: ({ mapId, id, body }: { mapId: string; id?: string; body: MapLocationInput }) => (id ? api.put<MapLocationDto>(`/campaigns/${cid}/maps/${mapId}/locations/${id}`, body) : api.post<MapLocationDto>(`/campaigns/${cid}/maps/${mapId}/locations`, body)),
+      onSuccess: () => qc.invalidateQueries({ queryKey: qk.maps(cid) }),
+    }),
+  );
+}
+export function useDeleteMapLocation(cid: string) {
+  const qc = useQueryClient();
+  return useMutation(withToast({ mutationFn: ({ mapId, id }: { mapId: string; id: string }) => api.delete(`/campaigns/${cid}/maps/${mapId}/locations/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: qk.maps(cid) }) }));
 }
 export const useCastShard = (id: string) => characterMutation<{ shardId: string; slotLevel?: number; note?: string }>(id, (body) => api.post(`/characters/${id}/shards/cast`, body))();
 export function useSaveAbility(cid: string) {

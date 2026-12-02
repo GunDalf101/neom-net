@@ -10,6 +10,7 @@ import {
   MISSION_KINDS,
   PLAN_KINDS,
   DISTRICTS,
+  MAP_LOCATION_KINDS,
   SHARD_MAX_LEVEL,
   RARITIES,
   ROLL_CATEGORIES,
@@ -331,6 +332,20 @@ export const ShardInputSchema = z.object({
 });
 /** `slotLevel` upcasts: run the shard at a higher level, for that much RAM. Omitted = its base level. */
 export const ShardCastSchema = z.object({ shardId: z.string().min(1), slotLevel: z.number().int().min(1).max(SHARD_MAX_LEVEL).optional(), note: z.string().max(200).default("") });
+/** DM: a clickable location on a city map. `x` / `y` are percentages of the image, so pins survive any screen size. */
+export const MapLocationInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  kind: z.enum(MAP_LOCATION_KINDS).default("landmark"),
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+  /** Short line under the name ("Underground fights · Betting"). */
+  summary: z.string().trim().max(160).default(""),
+  /** Who runs it (free text, usually a gang). */
+  controlledBy: z.string().trim().max(80).default(""),
+  description: z.string().max(4000).default(""),
+  visibleToPlayers: z.boolean().default(true),
+});
+export const MapInputSchema = z.object({ name: z.string().trim().min(1).max(80), subtitle: z.string().trim().max(160).default(""), description: z.string().max(2000).default(""), visibleToPlayers: z.boolean().default(true) });
 /** DM shop management: the same shelf change for many item definitions at once. */
 export const ItemBulkSchema = z
   .object({
@@ -629,6 +644,8 @@ export type ItemDefinitionInput = z.infer<typeof ItemDefinitionInputSchema>;
 export type GrantItemInput = z.infer<typeof GrantItemSchema>;
 export type ItemBulkInput = z.infer<typeof ItemBulkSchema>;
 export type ShardInput = z.infer<typeof ShardInputSchema>;
+export type MapLocationInput = z.infer<typeof MapLocationInputSchema>;
+export type MapInput = z.infer<typeof MapInputSchema>;
 export type TrackerInput = z.infer<typeof TrackerSchema>;
 export type TrackerChangeInput = z.infer<typeof TrackerChangeSchema>;
 export type ShardCastInput = z.infer<typeof ShardCastSchema>;

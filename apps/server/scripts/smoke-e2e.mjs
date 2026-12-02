@@ -384,6 +384,35 @@ console.log("    Trackers: custom counters on a sheet (followers), milestones, r
   view = await dm.call("PATCH", `/api/characters/${charId}`, { trackers: [] });
   check(view.character.trackers.length === 0 && view.derived.skills.persuasion.value === tr_persBefore, "Removing the trackers removes the milestone bonus");
 }
+console.log("    City maps: built-in maps, clickable locations, DM edits, players read");
+{
+  const mp_all = await dm.call("GET", `/api/campaigns/${cid}/maps`);
+  const mp_wca = mp_all.find((m) => m.slug === "neon-city-wca");
+  const mp_dog = mp_all.find((m) => m.slug === "dogtown");
+  const mp_hub = mp_wca?.locations.find((l) => l.name === "WCA Central Hub");
+  check(mp_all.length === 2 && mp_wca.imageUrl === "/maps/neon-city-wca.jpg" && mp_wca.locations.length >= 39 && mp_dog.locations.length >= 17, `Both maps exist with their locations (WCA ${mp_wca?.locations.length}, Dogtown ${mp_dog?.locations.length})`);
+  check(mp_hub && Math.abs(mp_hub.x - 47.85) < 0.1 && Math.abs(mp_hub.y - 46.88) < 0.1 && mp_hub.kind === "landmark" && mp_dog.locations.some((l) => l.name === "Iron Jaw Pub" && l.summary === "Gathering hub"), "Locations carry a position in percent, a kind and the legend text");
+  check((await dm.call("GET", `/api/campaigns/${cid}/maps`)).length === 2, "Reading again does not duplicate the built-in maps");
+  check((await status(() => player.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations`, { name: "Nope", x: 5, y: 5 }))) === 403, "Players cannot add locations (403)");
+  check((await status(() => player.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}`, { name: "Mine" }))) === 403, "Players cannot edit a map (403)");
+  check((await status(() => dm.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations`, { name: "Off map", x: 140, y: 5 }))) === 400, "A pin outside the image is refused (400)");
+  for (const stale of mp_dog.locations.filter((l) => l.name.startsWith("E2E "))) await dm.call("DELETE", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations/${stale.id}`);
+  const mp_new = await dm.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations`, { name: "E2E Safehouse", kind: "residential", x: 41.237, y: 52.5, summary: "Crew hideout", controlledBy: "The crew", description: "Back room behind the pub.", visibleToPlayers: false });
+  check(mp_new.x === 41.24 && mp_new.kind === "residential" && !mp_new.visibleToPlayers, "DM drops a hidden location on Dogtown");
+  let mp_player = (await player.call("GET", `/api/campaigns/${cid}/maps`)).find((m) => m.id === mp_dog.id);
+  check(mp_player && !mp_player.locations.some((l) => l.id === mp_new.id) && mp_player.locations.length === mp_dog.locations.filter((l) => !l.name.startsWith("E2E ")).length, "Players do not see the hidden location");
+  const mp_moved = await dm.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations/${mp_new.id}`, { ...mp_new, x: 60, y: 70, description: "Moved after the raid.", visibleToPlayers: true });
+  mp_player = (await player.call("GET", `/api/campaigns/${cid}/maps`)).find((m) => m.id === mp_dog.id);
+  const mp_seen = mp_player.locations.find((l) => l.id === mp_new.id);
+  check(mp_moved.x === 60 && mp_seen?.description === "Moved after the raid." && mp_seen.controlledBy === "The crew", "DM moves, rewrites and publishes it; the player reads it");
+  check((await status(() => dm.call("PUT", `/api/campaigns/${cid}/maps/${mp_wca.id}/locations/${mp_new.id}`, { ...mp_new }))) === 404, "A location cannot be edited through another map (404)");
+  await dm.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}`, { name: mp_dog.name, subtitle: mp_dog.subtitle, description: mp_dog.description, visibleToPlayers: false });
+  check((await player.call("GET", `/api/campaigns/${cid}/maps`)).length === 1, "A map the DM hides disappears for players");
+  await dm.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}`, { name: mp_dog.name, subtitle: mp_dog.subtitle, description: mp_dog.description, visibleToPlayers: true });
+  await dm.call("DELETE", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations/${mp_new.id}`);
+  mp_player = (await player.call("GET", `/api/campaigns/${cid}/maps`)).find((m) => m.id === mp_dog.id);
+  check(mp_player && !mp_player.locations.some((l) => l.id === mp_new.id), "DM removes the location; the map is back as it was");
+}
 console.log("    Hacking shards: DM-gated casters, slots convert to a RAM pool, upcasts, database CRUD");
 {
   const cast = (who, body) => who.call("POST", `/api/characters/${charId}/shards/cast`, body);

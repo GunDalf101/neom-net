@@ -27,6 +27,8 @@ import { MissionsPage } from "@/pages/hud/MissionsPage";
 import { LogPage } from "@/pages/hud/LogPage";
 import { ReputationPage } from "@/pages/hud/ReputationPage";
 import { ShardsPage } from "@/pages/hud/ShardsPage";
+import { MapPage } from "@/pages/hud/MapPage";
+import { MapsPage } from "@/pages/dm/MapsPage";
 import { ShopPage } from "@/pages/hud/ShopPage";
 
 function RequireAuth() {
@@ -62,6 +64,7 @@ export function App() {
             <Route path="reputation" element={<ReputationPage />} />
             <Route path="shards" element={<ShardsPage />} />
             <Route path="encyclopedia" element={<EncyclopediaPage />} />
+            <Route path="map" element={<MapPage />} />
             {/* Personal notes left the main nav for the Encyclopedia; still reachable from the gear menu. */}
             <Route path="journal" element={<JournalPage />} />
             <Route path="missions" element={<MissionsPage />} />
@@ -76,6 +79,7 @@ export function App() {
             <Route path="encounters" element={<EncountersPage />} />
             <Route path="npcs" element={<NpcsPage />} />
             <Route path="missions" element={<DmMissionsPage />} />
+            <Route path="maps" element={<MapsPage />} />
             <Route path="events" element={<EventsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>

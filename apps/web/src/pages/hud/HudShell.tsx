@@ -34,6 +34,7 @@ const TABS = [
   { to: "shards", label: "Shards", icon: "binary", netrunnerOnly: true },
   { to: "reputation", label: "Reputation", icon: "users-round" },
   { to: "encyclopedia", label: "Encyclopedia", icon: "book-open" },
+  { to: "map", label: "Map", icon: "map" },
   { to: "missions", label: "Missions", icon: "target" },
   /** DM only: players do not get the change log. */
   { to: "log", label: "Log", icon: "scroll-text", dmOnly: true },

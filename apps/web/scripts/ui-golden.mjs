@@ -25,6 +25,7 @@ const HUD_PAGES = [
   ["cyberware", ["Installed systems", "Known cyberware catalog"]],
   ["reputation", ["Reputation", "Neon City"]],
   ["encyclopedia", ["NPCs", "Locations", "Items", "Lore"]],
+  ["map", ["Neon City: WCA", "Dogtown"]],
   ["journal", ["Campaign lore", "Private notes"]],
   ["missions", ["Main", "Secondary", "Personal"]],
 ];
@@ -34,6 +35,7 @@ const DM_PAGES = [
   ["rules", ["Rules"]],
   ["npcs", ["NPC"]],
   ["missions", ["Mission"]],
+  ["maps", ["Neon City: WCA", "Dogtown"]],
   ["events", ["Campaign event history"]],
   ["settings", ["Rules configuration", "Players are read-only"]],
 ];

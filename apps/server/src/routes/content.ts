@@ -1,4 +1,4 @@
-import { AbilityInputSchema, ConditionDefinitionInputSchema, GrantItemSchema, ItemBulkSchema, ItemDefinitionInputSchema, ShardInputSchema } from "@neom/shared";
+import { AbilityInputSchema, ConditionDefinitionInputSchema, GrantItemSchema, ItemBulkSchema, ItemDefinitionInputSchema, MapInputSchema, MapLocationInputSchema, ShardInputSchema } from "@neom/shared";
 import { Router } from "express";
 import { requireAuth, type AuthedRequest } from "../auth/auth.js";
 import { wrap } from "../errors.js";
@@ -6,6 +6,7 @@ import { parseBody } from "../middleware/validate.js";
 import { requireDm, requireMember } from "../services/access.js";
 import * as conditions from "../services/conditions.js";
 import * as items from "../services/items.js";
+import * as maps from "../services/maps.js";
 import * as shards from "../services/shards.js";
 import * as progression from "../services/progression.js";
 
@@ -39,6 +40,29 @@ contentRouter.post("/:campaignId/items/bulk", wrap<AuthedRequest>(async (req, re
 contentRouter.post("/:campaignId/items/grant", wrap<AuthedRequest>(async (req, res) => {
   await requireDm(pid(req), req.user.id);
   res.json(await items.grantItem(pid(req), req.user.id, parseBody(GrantItemSchema, req.body)));
+}));
+
+// City maps: everyone reads, the DM edits the map text and its clickable locations
+contentRouter.get("/:campaignId/maps", wrap<AuthedRequest>(async (req, res) => {
+  const m = await requireMember(pid(req), req.user.id);
+  res.json(await maps.listMaps(pid(req), m.isDm));
+}));
+contentRouter.put("/:campaignId/maps/:id", wrap<AuthedRequest>(async (req, res) => {
+  await requireDm(pid(req), req.user.id);
+  res.json(await maps.updateMap(pid(req), id(req), parseBody(MapInputSchema, req.body)));
+}));
+contentRouter.post("/:campaignId/maps/:id/locations", wrap<AuthedRequest>(async (req, res) => {
+  await requireDm(pid(req), req.user.id);
+  res.status(201).json(await maps.createLocation(pid(req), id(req), parseBody(MapLocationInputSchema, req.body)));
+}));
+contentRouter.put("/:campaignId/maps/:id/locations/:locationId", wrap<AuthedRequest>(async (req, res) => {
+  await requireDm(pid(req), req.user.id);
+  res.json(await maps.updateLocation(pid(req), id(req), req.params.locationId as string, parseBody(MapLocationInputSchema, req.body)));
+}));
+contentRouter.delete("/:campaignId/maps/:id/locations/:locationId", wrap<AuthedRequest>(async (req, res) => {
+  await requireDm(pid(req), req.user.id);
+  await maps.deleteLocation(pid(req), id(req), req.params.locationId as string);
+  res.json({ ok: true });
 }));
 
 // Netrunner shards

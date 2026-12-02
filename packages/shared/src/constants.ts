@@ -353,6 +353,22 @@ export const ENCYCLOPEDIA_KIND_META: Record<EncyclopediaKind, { label: string; s
   lore: { label: "Lore", singular: "lore entry", icon: "scroll", color: "amber" },
 };
 
+// ---------- City maps ----------
+export const MAP_LOCATION_KINDS = ["district", "territory", "landmark", "transit", "industrial", "market", "entertainment", "residential", "danger", "exit"] as const;
+export type MapLocationKind = (typeof MAP_LOCATION_KINDS)[number];
+export const MAP_LOCATION_KIND_META: Record<MapLocationKind, { label: string; icon: string; color: string }> = {
+  district: { label: "District", icon: "map", color: "cyan" },
+  territory: { label: "Gang territory", icon: "flag", color: "crimson" },
+  landmark: { label: "Landmark", icon: "map-pin", color: "amber" },
+  transit: { label: "Transit", icon: "train-front", color: "blue" },
+  industrial: { label: "Industrial site", icon: "factory", color: "muted" },
+  market: { label: "Market / trade", icon: "shopping-cart", color: "lime" },
+  entertainment: { label: "Entertainment", icon: "martini", color: "magenta" },
+  residential: { label: "Residential", icon: "building-2", color: "violet" },
+  danger: { label: "Danger zone", icon: "radiation", color: "crimson" },
+  exit: { label: "Way out", icon: "arrow-right-left", color: "ok" },
+};
+
 // ---------- Reputation ----------
 export const REPUTATION_MIN = -100;
 export const REPUTATION_MAX = 100;

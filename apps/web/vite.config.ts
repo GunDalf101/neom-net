@@ -52,7 +52,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             // The hologram model and Draco decoder are fetched on demand, then kept for offline use.
-            urlPattern: /\/(models|draco)\//,
+            urlPattern: /\/(models|draco|maps)\//,
             handler: "CacheFirst",
             options: { cacheName: "neom-models", expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 30 } },
           },
