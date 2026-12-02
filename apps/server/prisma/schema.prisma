@@ -491,7 +491,13 @@ model CampaignMap {
   visibleToPlayers Boolean       @default(true)
   sortOrder        Int           @default(0)
   createdAt        DateTime      @default(now())
+  /// Where the crew is (percent of the image), when it is on this map.
+  partyX           Float?
+  partyY           Float?
+  /// Which built-in content this map has received (territories and travel links arrived with 2).
+  seedVersion      Int           @default(1)
   locations        MapLocation[]
+  territories      MapTerritory[]
 
   @@unique([campaignId, slug])
   @@index([campaignId])
@@ -510,9 +516,44 @@ model MapLocation {
   controlledBy     String      @default("")
   description      String      @default("")
   visibleToPlayers Boolean     @default(true)
+  /// Travel: another map this place opens.
+  linkMapId        String?
+  /// Encyclopedia entry ids and mission ids tied to this place.
+  entryIds         Json        @default("[]")
+  missionIds       Json        @default("[]")
+  createdAt        DateTime    @default(now())
+  notes            MapNote[]
+
+  @@index([mapId])
+}
+
+/// A zone drawn on a map (gang turf): a polygon in percent of the image.
+model MapTerritory {
+  id               String      @id @default(cuid())
+  mapId            String
+  map              CampaignMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  name             String
+  color            String      @default("crimson")
+  points           Json
+  controlPercent   Float?
+  summary          String      @default("")
+  description      String      @default("")
+  visibleToPlayers Boolean     @default(true)
   createdAt        DateTime    @default(now())
 
   @@index([mapId])
+}
+
+/// One user's private note on a location.
+model MapNote {
+  id         String      @id @default(cuid())
+  locationId String
+  location   MapLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  userId     String
+  body       String
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([locationId, userId])
 }
 
 model AbilityDefinition {

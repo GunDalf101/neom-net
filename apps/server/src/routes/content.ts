@@ -1,4 +1,4 @@
-import { AbilityInputSchema, ConditionDefinitionInputSchema, GrantItemSchema, ItemBulkSchema, ItemDefinitionInputSchema, MapInputSchema, MapLocationInputSchema, ShardInputSchema } from "@neom/shared";
+import { AbilityInputSchema, ConditionDefinitionInputSchema, GrantItemSchema, ItemBulkSchema, ItemDefinitionInputSchema, MapInputSchema, MapLocationInputSchema, MapNoteSchema, MapPartySchema, MapPingSchema, MapTerritoryInputSchema, ShardInputSchema } from "@neom/shared";
 import { Router } from "express";
 import { requireAuth, type AuthedRequest } from "../auth/auth.js";
 import { wrap } from "../errors.js";
@@ -42,14 +42,25 @@ contentRouter.post("/:campaignId/items/grant", wrap<AuthedRequest>(async (req, r
   res.json(await items.grantItem(pid(req), req.user.id, parseBody(GrantItemSchema, req.body)));
 }));
 
-// City maps: everyone reads, the DM edits the map text and its clickable locations
+// City maps: everyone reads, pings and keeps private notes; the DM edits the map, its locations, zones and the crew marker
+const viewer = (req: AuthedRequest, isDm: boolean) => ({ userId: req.user.id, isDm });
+const sub = (req: AuthedRequest, key: string) => req.params[key] as string;
 contentRouter.get("/:campaignId/maps", wrap<AuthedRequest>(async (req, res) => {
   const m = await requireMember(pid(req), req.user.id);
-  res.json(await maps.listMaps(pid(req), m.isDm));
+  res.json(await maps.listMaps(pid(req), viewer(req, m.isDm)));
 }));
 contentRouter.put("/:campaignId/maps/:id", wrap<AuthedRequest>(async (req, res) => {
   await requireDm(pid(req), req.user.id);
-  res.json(await maps.updateMap(pid(req), id(req), parseBody(MapInputSchema, req.body)));
+  res.json(await maps.updateMap(pid(req), id(req), parseBody(MapInputSchema, req.body), viewer(req, true)));
+}));
+contentRouter.put("/:campaignId/maps/:id/party", wrap<AuthedRequest>(async (req, res) => {
+  await requireDm(pid(req), req.user.id);
+  res.json(await maps.setParty(pid(req), id(req), parseBody(MapPartySchema, req.body), viewer(req, true)));
+}));
+contentRouter.post("/:campaignId/maps/:id/ping", wrap<AuthedRequest>(async (req, res) => {
+  const m = await requireMember(pid(req), req.user.id);
+  await maps.ping(pid(req), id(req), parseBody(MapPingSchema, req.body), { id: req.user.id, name: req.user.username }, m.isDm);
+  res.json({ ok: true });
 }));
 contentRouter.post("/:campaignId/maps/:id/locations", wrap<AuthedRequest>(async (req, res) => {
   await requireDm(pid(req), req.user.id);
@@ -57,11 +68,28 @@ contentRouter.post("/:campaignId/maps/:id/locations", wrap<AuthedRequest>(async 
 }));
 contentRouter.put("/:campaignId/maps/:id/locations/:locationId", wrap<AuthedRequest>(async (req, res) => {
   await requireDm(pid(req), req.user.id);
-  res.json(await maps.updateLocation(pid(req), id(req), req.params.locationId as string, parseBody(MapLocationInputSchema, req.body)));
+  res.json(await maps.updateLocation(pid(req), id(req), sub(req, "locationId"), parseBody(MapLocationInputSchema, req.body), viewer(req, true)));
 }));
 contentRouter.delete("/:campaignId/maps/:id/locations/:locationId", wrap<AuthedRequest>(async (req, res) => {
   await requireDm(pid(req), req.user.id);
-  await maps.deleteLocation(pid(req), id(req), req.params.locationId as string);
+  await maps.deleteLocation(pid(req), id(req), sub(req, "locationId"));
+  res.json({ ok: true });
+}));
+contentRouter.put("/:campaignId/maps/:id/locations/:locationId/note", wrap<AuthedRequest>(async (req, res) => {
+  const m = await requireMember(pid(req), req.user.id);
+  res.json(await maps.setNote(pid(req), id(req), sub(req, "locationId"), parseBody(MapNoteSchema, req.body), viewer(req, m.isDm)));
+}));
+contentRouter.post("/:campaignId/maps/:id/territories", wrap<AuthedRequest>(async (req, res) => {
+  await requireDm(pid(req), req.user.id);
+  res.status(201).json(await maps.createTerritory(pid(req), id(req), parseBody(MapTerritoryInputSchema, req.body)));
+}));
+contentRouter.put("/:campaignId/maps/:id/territories/:territoryId", wrap<AuthedRequest>(async (req, res) => {
+  await requireDm(pid(req), req.user.id);
+  res.json(await maps.updateTerritory(pid(req), id(req), sub(req, "territoryId"), parseBody(MapTerritoryInputSchema, req.body)));
+}));
+contentRouter.delete("/:campaignId/maps/:id/territories/:territoryId", wrap<AuthedRequest>(async (req, res) => {
+  await requireDm(pid(req), req.user.id);
+  await maps.deleteTerritory(pid(req), id(req), sub(req, "territoryId"));
   res.json({ ok: true });
 }));
 

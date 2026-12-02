@@ -11,6 +11,7 @@ import {
   PLAN_KINDS,
   DISTRICTS,
   MAP_LOCATION_KINDS,
+  MAP_TERRITORY_COLORS,
   SHARD_MAX_LEVEL,
   RARITIES,
   ROLL_CATEGORIES,
@@ -344,7 +345,30 @@ export const MapLocationInputSchema = z.object({
   controlledBy: z.string().trim().max(80).default(""),
   description: z.string().max(4000).default(""),
   visibleToPlayers: z.boolean().default(true),
+  /** Travel: clicking through opens this other map (a bridge, a gate). */
+  linkMapId: z.string().min(1).nullable().default(null),
+  /** Encyclopedia entries (NPCs, lore…) and missions tied to this place. */
+  entryIds: z.array(z.string().min(1)).max(40).default([]),
+  missionIds: z.array(z.string().min(1)).max(40).default([]),
 });
+const MapPointSchema = z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) });
+/** DM: a zone drawn on a map (gang turf). `points` are the corners, in percent of the image. */
+export const MapTerritoryInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  color: z.enum(MAP_TERRITORY_COLORS).default("crimson"),
+  points: z.array(z.tuple([z.number().min(0).max(100), z.number().min(0).max(100)])).min(3).max(80),
+  /** Share of the district it controls, if the DM tracks it. */
+  controlPercent: z.number().min(0).max(100).nullable().default(null),
+  summary: z.string().trim().max(160).default(""),
+  description: z.string().max(4000).default(""),
+  visibleToPlayers: z.boolean().default(true),
+});
+/** DM: where the crew is. Null takes the marker off the map. */
+export const MapPartySchema = z.object({ position: MapPointSchema.nullable() });
+/** Anyone at the table: flash a spot on the map for everybody. */
+export const MapPingSchema = MapPointSchema;
+/** A player's private note on a location; empty removes it. */
+export const MapNoteSchema = z.object({ body: z.string().max(2000) });
 export const MapInputSchema = z.object({ name: z.string().trim().min(1).max(80), subtitle: z.string().trim().max(160).default(""), description: z.string().max(2000).default(""), visibleToPlayers: z.boolean().default(true) });
 /** DM shop management: the same shelf change for many item definitions at once. */
 export const ItemBulkSchema = z
@@ -646,6 +670,10 @@ export type ItemBulkInput = z.infer<typeof ItemBulkSchema>;
 export type ShardInput = z.infer<typeof ShardInputSchema>;
 export type MapLocationInput = z.infer<typeof MapLocationInputSchema>;
 export type MapInput = z.infer<typeof MapInputSchema>;
+export type MapTerritoryInput = z.infer<typeof MapTerritoryInputSchema>;
+export type MapPartyInput = z.infer<typeof MapPartySchema>;
+export type MapPingInput = z.infer<typeof MapPingSchema>;
+export type MapNoteInput = z.infer<typeof MapNoteSchema>;
 export type TrackerInput = z.infer<typeof TrackerSchema>;
 export type TrackerChangeInput = z.infer<typeof TrackerChangeSchema>;
 export type ShardCastInput = z.infer<typeof ShardCastSchema>;

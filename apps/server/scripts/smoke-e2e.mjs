@@ -390,7 +390,7 @@ console.log("    City maps: built-in maps, clickable locations, DM edits, player
   const mp_wca = mp_all.find((m) => m.slug === "neon-city-wca");
   const mp_dog = mp_all.find((m) => m.slug === "dogtown");
   const mp_hub = mp_wca?.locations.find((l) => l.name === "WCA Central Hub");
-  check(mp_all.length === 2 && mp_wca.imageUrl === "/maps/neon-city-wca.jpg" && mp_wca.locations.length >= 39 && mp_dog.locations.length >= 17, `Both maps exist with their locations (WCA ${mp_wca?.locations.length}, Dogtown ${mp_dog?.locations.length})`);
+  check(mp_all.length === 2 && mp_wca.imageUrl === "/maps/neon-city-wca.jpg" && mp_wca.locations.length >= 34 && mp_dog.locations.length >= 17, `Both maps exist with their locations (WCA ${mp_wca?.locations.length}, Dogtown ${mp_dog?.locations.length})`);
   check(mp_hub && Math.abs(mp_hub.x - 47.85) < 0.1 && Math.abs(mp_hub.y - 46.88) < 0.1 && mp_hub.kind === "landmark" && mp_dog.locations.some((l) => l.name === "Iron Jaw Pub" && l.summary === "Gathering hub"), "Locations carry a position in percent, a kind and the legend text");
   check((await dm.call("GET", `/api/campaigns/${cid}/maps`)).length === 2, "Reading again does not duplicate the built-in maps");
   check((await status(() => player.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations`, { name: "Nope", x: 5, y: 5 }))) === 403, "Players cannot add locations (403)");
@@ -412,6 +412,47 @@ console.log("    City maps: built-in maps, clickable locations, DM edits, player
   await dm.call("DELETE", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations/${mp_new.id}`);
   mp_player = (await player.call("GET", `/api/campaigns/${cid}/maps`)).find((m) => m.id === mp_dog.id);
   check(mp_player && !mp_player.locations.some((l) => l.id === mp_new.id), "DM removes the location; the map is back as it was");
+  // Interactive layer: zones, travel, crew marker, pings, private notes, links
+  const mp_cb = mp_wca.territories.find((t) => t.name === "Chimer Bloods");
+  check(mp_wca.territories.length >= 5 && mp_cb?.controlPercent === 22 && mp_cb.color === "magenta" && mp_cb.points.length >= 8 && mp_cb.points.every(([x, y]) => x >= 0 && x <= 100 && y >= 0 && y <= 100) && !mp_wca.locations.some((l) => l.name === "Chimer Bloods Territory"), "The five WCA gang zones are drawn territories with a control share (the old zone pins are gone)");
+  check(mp_wca.locations.find((l) => l.name === "To Dogtown")?.linkMapId === mp_dog.id && mp_dog.locations.find((l) => l.name === "The WCA Bridge")?.linkMapId === mp_wca.id, "The bridges lead to the other map");
+  for (const stale of mp_dog.territories.filter((t) => t.name.startsWith("E2E "))) await dm.call("DELETE", `/api/campaigns/${cid}/maps/${mp_dog.id}/territories/${stale.id}`);
+  check((await status(() => player.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/territories`, { name: "Nope", points: [[1, 1], [2, 2], [3, 1]] }))) === 403, "Players cannot draw zones (403)");
+  check((await status(() => dm.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/territories`, { name: "E2E Line", points: [[1, 1], [2, 2]] }))) === 400, "A zone needs at least three corners (400)");
+  const mp_zone = await dm.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/territories`, { name: "E2E Turf", color: "lime", points: [[10.123, 10], [20, 10], [15, 20]], controlPercent: 12, visibleToPlayers: false });
+  mp_player = (await player.call("GET", `/api/campaigns/${cid}/maps`)).find((m) => m.id === mp_dog.id);
+  check(mp_zone.points[0][0] === 10.12 && !mp_player.territories.some((t) => t.id === mp_zone.id), "DM draws a hidden zone on Dogtown; players do not see it");
+  const mp_zone2 = await dm.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}/territories/${mp_zone.id}`, { ...mp_zone, controlPercent: 30, points: [...mp_zone.points, [8, 18]], visibleToPlayers: true });
+  mp_player = (await player.call("GET", `/api/campaigns/${cid}/maps`)).find((m) => m.id === mp_dog.id);
+  check(mp_zone2.controlPercent === 30 && mp_player.territories.find((t) => t.id === mp_zone.id)?.points.length === 4, "DM reshapes it, changes its share and publishes it");
+  await dm.call("DELETE", `/api/campaigns/${cid}/maps/${mp_dog.id}/territories/${mp_zone.id}`);
+  check((await status(() => player.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}/party`, { position: { x: 50, y: 50 } }))) === 403, "Players cannot move the crew marker (403)");
+  await dm.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}/party`, { position: { x: 48.5, y: 47.9 } });
+  let mp_now = await player.call("GET", `/api/campaigns/${cid}/maps`);
+  check(mp_now.find((m) => m.id === mp_dog.id).party?.x === 48.5 && mp_now.find((m) => m.id === mp_wca.id).party === null, "DM places the crew on Dogtown; the player sees it");
+  await dm.call("PUT", `/api/campaigns/${cid}/maps/${mp_wca.id}/party`, { position: { x: 47.9, y: 46.9 } });
+  mp_now = await player.call("GET", `/api/campaigns/${cid}/maps`);
+  check(mp_now.find((m) => m.id === mp_wca.id).party?.y === 46.9 && mp_now.find((m) => m.id === mp_dog.id).party === null, "Moving the crew to the WCA takes the marker off Dogtown");
+  await dm.call("PUT", `/api/campaigns/${cid}/maps/${mp_wca.id}/party`, { position: null });
+  check((await dm.call("GET", `/api/campaigns/${cid}/maps`)).every((m) => m.party === null), "DM removes the crew marker");
+  await new Promise((r) => setTimeout(r, 750));
+  const mp_ping1 = await status(() => player.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/ping`, { x: 30, y: 40 }));
+  const mp_ping2 = await status(() => player.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/ping`, { x: 31, y: 41 }));
+  check(mp_ping1 === 200 && mp_ping2 === 422 && (await status(() => player.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/ping`, { x: 300, y: 40 }))) === 400, "A player pings the map; a second ping right away is refused (422), a ping off the map too (400)");
+  const mp_pub = mp_dog.locations.find((l) => l.name === "Iron Jaw Pub");
+  const mp_noted = await player.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations/${mp_pub.id}/note`, { body: "  Bartender owes me (E2E)  " });
+  mp_now = await player.call("GET", `/api/campaigns/${cid}/maps`);
+  const mp_dmSees = (await dm.call("GET", `/api/campaigns/${cid}/maps`)).find((m) => m.id === mp_dog.id).locations.find((l) => l.id === mp_pub.id);
+  check(mp_noted.myNote === "Bartender owes me (E2E)" && mp_now.find((m) => m.id === mp_dog.id).locations.find((l) => l.id === mp_pub.id).myNote === "Bartender owes me (E2E)" && mp_dmSees.myNote === "", "A player keeps a private note on a location; the DM does not see it");
+  await player.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations/${mp_pub.id}/note`, { body: "" });
+  check((await player.call("GET", `/api/campaigns/${cid}/maps`)).find((m) => m.id === mp_dog.id).locations.find((l) => l.id === mp_pub.id).myNote === "", "An empty note removes it");
+  check((await status(() => dm.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations`, { name: "E2E Loop", x: 5, y: 5, linkMapId: mp_dog.id }))) === 422, "A location cannot lead to its own map (422)");
+  const mp_entry = (await dm.call("GET", `/api/campaigns/${cid}/encyclopedia`))[0];
+  const mp_mission = (await dm.call("GET", `/api/campaigns/${cid}/missions`))[0];
+  const mp_linked = await dm.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations`, { name: "E2E Gate", kind: "exit", x: 5, y: 5, linkMapId: mp_wca.id, entryIds: [mp_entry.id, mp_entry.id], missionIds: [mp_mission.id], visibleToPlayers: false });
+  check(mp_linked.linkMapId === mp_wca.id && mp_linked.entryIds.length === 1 && mp_linked.missionIds[0] === mp_mission.id, "DM links a location to another map, an encyclopedia entry and a mission");
+  check((await status(() => player.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations/${mp_linked.id}/note`, { body: "peek" }))) === 404, "A player cannot annotate a location they cannot see (404)");
+  await dm.call("DELETE", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations/${mp_linked.id}`);
 }
 console.log("    Hacking shards: DM-gated casters, slots convert to a RAM pool, upcasts, database CRUD");
 {

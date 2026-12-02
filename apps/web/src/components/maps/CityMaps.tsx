@@ -1,163 +1,421 @@
-import { MAP_LOCATION_KINDS, MAP_LOCATION_KIND_META, type CampaignMapDto, type MapLocationDto, type MapLocationInput, type MapLocationKind } from "@neom/shared";
+import { MAP_LOCATION_KINDS, MAP_LOCATION_KIND_META, type MapLocationDto, type MapLocationKind, type MapTerritoryDto } from "@neom/shared";
 import clsx from "clsx";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { useDeleteMapLocation, useMaps, useSaveMap, useSaveMapLocation } from "@/api/hooks";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useDeleteMapLocation, useDeleteMapTerritory, useEncyclopedia, useMaps, useMissions, usePingMap, useSaveMapLocation, useSaveMapTerritory, useSetMapParty } from "@/api/hooks";
 import { Chips, matches } from "@/components/dm/Filters";
-import { Badge, Button, ConfirmButton, Empty, Field, Icon, Input, Select, Spinner, Textarea, Toggle } from "@/components/ui";
+import { Badge, Button, Empty, Icon, Input, Spinner, Toggle } from "@/components/ui";
+import { getSocket } from "@/realtime/socket";
+import { toast } from "@/store/ui";
+import { GangControl, LocationCard, LocationForm, MapForm, TerritoryCard, TerritoryForm, toLocationDraft, toTerritoryDraft, type LocationDraft, type MapLinks, type TerritoryDraft } from "./MapPanels";
+import { usePanZoom } from "./usePanZoom";
 
-type Draft = MapLocationInput & { id?: string };
-const toDraft = (l: MapLocationDto): Draft => ({ id: l.id, name: l.name, kind: l.kind, x: l.x, y: l.y, summary: l.summary, controlledBy: l.controlledBy, description: l.description, visibleToPlayers: l.visibleToPlayers });
-const ZOOMS = [1, 1.5, 2, 3];
+/** What a click on the map does. "select" picks pins and zones; the others consume the next click(s). */
+type Tool = "select" | "ping" | "add" | "crew" | "draw";
+type Selection = { type: "location" | "territory"; id: string } | null;
+type Point = { x: number; y: number };
+interface Ping extends Point {
+  key: number;
+  name: string;
+}
+const TOOL_HINT: Record<Exclude<Tool, "select">, string> = {
+  ping: "Click the map to flash that spot for everyone at the table.",
+  add: "Click the map where the new location goes.",
+  crew: "Click the map where the crew is.",
+  draw: "Click the corners of the zone one after the other, then press Finish.",
+};
 
 /**
- * The city maps: an image with clickable locations. Players read; the DM switches "Edit" on to click a new pin
- * onto the map, drag pins around, rewrite a location or hide it until the crew finds it.
+ * The city maps: an image with clickable locations and gang zones, a crew marker, travel between maps, pings and
+ * private notes. Players read; the DM switches "Edit" on to add, move, rewrite, link and hide things.
  */
-export function CityMaps({ campaignId, isDm }: { campaignId: string; isDm: boolean }) {
+export function CityMaps({ campaignId, isDm, links }: { campaignId: string; isDm: boolean; links?: MapLinks }) {
   const maps = useMaps(campaignId);
+  const entries = useEncyclopedia(campaignId);
+  const missions = useMissions(campaignId);
+  const [params, setParams] = useSearchParams();
   const [mapId, setMapId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection>(null);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [tool, setTool] = useState<Tool>("select");
+  const [draft, setDraft] = useState<LocationDraft | null>(null);
+  const [zoneDraft, setZoneDraft] = useState<TerritoryDraft | null>(null);
+  const [drawing, setDrawing] = useState<[number, number][]>([]);
   const [editMap, setEditMap] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [showZones, setShowZones] = useState(true);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<MapLocationKind | "">("");
-  const [drag, setDrag] = useState<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+  const [drag, setDrag] = useState<({ id: string; moved: boolean } & Point) | null>(null);
+  const [pings, setPings] = useState<Ping[]>([]);
+  const viewport = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const saveLocation = useSaveMapLocation(campaignId);
   const deleteLocation = useDeleteMapLocation(campaignId);
+  const saveTerritory = useSaveMapTerritory(campaignId);
+  const deleteTerritory = useDeleteMapTerritory(campaignId);
+  const setParty = useSetMapParty(campaignId);
+  const ping = usePingMap(campaignId);
 
   const all = maps.data ?? [];
-  const map = all.find((m) => m.id === mapId) ?? all[0] ?? null;
-  const selected = map?.locations.find((l) => l.id === selectedId) ?? null;
-  // Leaving edit mode, or switching map, drops whatever was being edited.
+  // Open on the map the crew is on, unless one was picked.
+  const map = all.find((m) => m.id === mapId) ?? all.find((m) => m.party) ?? all[0] ?? null;
+  const currentId = map?.id;
+  const pz = usePanZoom(viewport, currentId);
+  const canEdit = isDm && editing;
+  const selectedLocation = selection?.type === "location" ? (map?.locations.find((l) => l.id === selection.id) ?? null) : null;
+  const selectedZone = selection?.type === "territory" ? (map?.territories.find((t) => t.id === selection.id) ?? null) : null;
+
+  // Leaving edit mode, or switching map, drops whatever was being edited and resets the view.
   useEffect(() => {
     setDraft(null);
+    setZoneDraft(null);
+    setDrawing([]);
     setEditMap(false);
-  }, [editing, map?.id]);
+    setTool("select");
+  }, [editing, currentId]);
+  useEffect(() => pz.reset(), [currentId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Deep link from an encyclopedia entry or a mission: ?loc=<location id> opens its map and centres on it.
+  const wanted = params.get("loc");
+  useEffect(() => {
+    if (!wanted || all.length === 0) return;
+    const target = all.find((m) => m.locations.some((l) => l.id === wanted));
+    const location = target?.locations.find((l) => l.id === wanted);
+    if (target && location) {
+      setMapId(target.id);
+      setSelection({ type: "location", id: location.id });
+      // After the map switch has reset the view.
+      setTimeout(() => pz.centerOn(location.x, location.y, 2), 60);
+    }
+    params.delete("loc");
+    setParams(params, { replace: true });
+  }, [wanted, all.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pings are live only: a ring on this map, a toast when it is on another one.
+  useEffect(() => {
+    const s = getSocket();
+    const onPing = (p: { campaignId: string; mapId: string; x: number; y: number; name: string }) => {
+      if (p.campaignId !== campaignId) return;
+      if (p.mapId !== currentId) {
+        const other = all.find((m) => m.id === p.mapId);
+        if (other) toast("info", `${p.name} pinged ${other.name}`);
+        return;
+      }
+      const key = Date.now() + Math.random();
+      setPings((list) => [...list, { key, x: p.x, y: p.y, name: p.name }]);
+      setTimeout(() => setPings((list) => list.filter((x) => x.key !== key)), 4000);
+    };
+    s.on("map.ping", onPing);
+    return () => {
+      s.off("map.ping", onPing);
+    };
+  }, [campaignId, currentId, all]);
 
   if (maps.isLoading) return <Spinner />;
   if (!map) return <Empty icon="map">{isDm ? "No maps yet." : "The DM has not published a map yet."}</Empty>;
 
-  const canEdit = isDm && editing;
-  const list = map.locations.filter((l) => matches(search, l.name, l.summary, l.controlledBy, l.description)).filter((l) => !kind || l.kind === kind);
+  const list = map.locations.filter((l) => matches(search, l.name, l.summary, l.controlledBy, l.description, l.myNote)).filter((l) => !kind || l.kind === kind);
   const kinds = MAP_LOCATION_KINDS.filter((k) => map.locations.some((l) => l.kind === k));
-  const percent = (e: { clientX: number; clientY: number }) => {
+  const zonesOn = showZones && map.territories.length > 0;
+  const percent = (e: { clientX: number; clientY: number }): Point => {
     const r = stage.current!.getBoundingClientRect();
     return { x: Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)), y: Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100)) };
   };
-  const pick = (l: MapLocationDto) => {
-    setSelectedId(l.id);
+  const clearPanel = () => {
+    setDraft(null);
+    setZoneDraft(null);
     setEditMap(false);
-    setDraft(canEdit ? toDraft(l) : null);
   };
-  const addAt = (e: React.MouseEvent) => {
-    if (!canEdit || drag) return;
-    setSelectedId(null);
-    setEditMap(false);
-    setDraft({ name: "", kind: "landmark", ...percent(e), summary: "", controlledBy: "", description: "", visibleToPlayers: true });
+  const pickLocation = (l: MapLocationDto, center = false) => {
+    setSelection({ type: "location", id: l.id });
+    clearPanel();
+    if (canEdit) setDraft(toLocationDraft(l));
+    if (center && pz.view.s > 1) pz.centerOn(l.x, l.y);
+    // One column (phone): the list sits under the map, so bring the card that just opened into view.
+    if (center && window.innerWidth < 1024) requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
-  const onPinDown = (e: ReactPointerEvent, l: MapLocationDto) => {
-    if (!canEdit) return;
+  const pickZone = (t: MapTerritoryDto) => {
+    setSelection({ type: "territory", id: t.id });
+    clearPanel();
+    if (canEdit) setZoneDraft(toTerritoryDraft(t));
+  };
+  const goToMap = (id: string) => {
+    setMapId(id);
+    setSelection(null);
+  };
+
+  const onStageClick = (e: ReactMouseEvent) => {
+    if (pz.moved() || drag) return;
+    const p = percent(e);
+    if (tool === "ping") {
+      ping.mutate({ mapId: map.id, ...p });
+      setTool("select");
+    } else if (tool === "crew" && canEdit) {
+      setParty.mutate({ mapId: map.id, position: p });
+      setTool("select");
+    } else if (tool === "add" && canEdit) {
+      setSelection(null);
+      clearPanel();
+      setDraft({ name: "", kind: "landmark", ...p, summary: "", controlledBy: "", description: "", visibleToPlayers: true, linkMapId: null, entryIds: [], missionIds: [] });
+      setTool("select");
+    } else if (tool === "draw" && canEdit) {
+      setDrawing((pts) => [...pts, [p.x, p.y]]);
+    } else if (selection && !draft && !zoneDraft) {
+      setSelection(null);
+    }
+  };
+  const finishDrawing = () => {
+    if (drawing.length < 3) return;
+    if (zoneDraft) setZoneDraft({ ...zoneDraft, points: drawing });
+    else {
+      setSelection(null);
+      clearPanel();
+      setZoneDraft({ name: "", color: "crimson", points: drawing, controlPercent: null, summary: "", description: "", visibleToPlayers: true });
+    }
+    setDrawing([]);
+    setTool("select");
+  };
+
+  // Dragging: pins, the crew marker and zone corners all move the same way. `id` says which.
+  const startDrag = (e: ReactPointerEvent, id: string, at: Point) => {
+    if (!canEdit || tool !== "select") return;
+    e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ id: l.id, x: l.x, y: l.y, moved: false });
+    setDrag({ id, ...at, moved: false });
   };
-  const onPinMove = (e: ReactPointerEvent) => {
+  const moveDrag = (e: ReactPointerEvent) => {
     if (!drag) return;
     const p = percent(e);
-    if (drag.moved || Math.abs(p.x - drag.x) > 0.4 || Math.abs(p.y - drag.y) > 0.4) setDrag({ ...drag, ...p, moved: true });
+    if (drag.moved || Math.abs(p.x - drag.x) > 0.3 || Math.abs(p.y - drag.y) > 0.3) setDrag({ ...drag, ...p, moved: true });
   };
-  const onPinUp = (l: MapLocationDto) => {
+  const endDrag = (commit: (p: Point) => void) => {
     if (!drag) return;
-    if (drag.moved) {
-      saveLocation.mutate({ mapId: map.id, id: l.id, body: { ...toDraft(l), x: drag.x, y: drag.y } });
-      if (draft?.id === l.id) setDraft({ ...draft, x: drag.x, y: drag.y });
-    }
-    // The click that follows a drag must not re-open or add anything.
+    if (drag.moved) commit({ x: drag.x, y: drag.y });
+    // The click that follows a drag must not pick or add anything.
     setTimeout(() => setDrag(null), 0);
   };
+  const at = (id: string, fallback: Point): Point => (drag?.id === id ? drag : fallback);
+  const pinScale = { scale: String(1 / pz.view.s) };
+  const zonePoints = (t: MapTerritoryDto): [number, number][] => (zoneDraft?.id === t.id ? zoneDraft.points : t.points).map((p, i) => (drag?.id === `corner:${t.id}:${i}` ? [drag.x, drag.y] : p));
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-3" data-testid="city-maps">
       <section className="hud-panel flex flex-wrap items-center gap-2 px-3 py-2" style={{ ["--panel-accent" as string]: "var(--color-cyan)" }}>
-        <Chips<string>
-          label="Map"
-          value={map.id}
-          onChange={(id) => {
-            setMapId(id);
-            setSelectedId(null);
-          }}
-          options={all.map((m) => ({ value: m.id, label: m.name, count: m.locations.length }))}
-        />
+        <Chips<string> label="Map" value={map.id} onChange={goToMap} options={all.map((m) => ({ value: m.id, label: m.party ? `${m.name} ◉` : m.name, count: m.locations.length }))} />
         {!map.visibleToPlayers && <Badge color="crimson">hidden from players</Badge>}
         <span className="ml-auto flex flex-wrap items-center gap-2">
+          {map.territories.length > 0 && <Toggle on={showZones} onChange={setShowZones} color="amber" label="Zones" />}
+          <Button size="xs" variant={tool === "ping" ? "solid" : "outline"} color="amber" icon="radio" onClick={() => setTool(tool === "ping" ? "select" : "ping")} aria-pressed={tool === "ping"} data-testid="map-tool-ping">
+            Ping
+          </Button>
           <span className="flex items-center gap-0.5" role="group" aria-label="Zoom">
-            {ZOOMS.map((z) => (
-              <button key={z} type="button" className={clsx("hud-tab !px-2 !py-1 !text-[0.55rem]", zoom === z && "active")} onClick={() => setZoom(z)} aria-pressed={zoom === z} data-testid={`map-zoom-${z}`}>
-                {z}×
-              </button>
-            ))}
+            <Button size="xs" variant="ghost" icon="minus" onClick={() => pz.zoomBy(1 / 1.5)} disabled={pz.view.s <= 1} aria-label="Zoom out" data-testid="map-zoom-out" />
+            <button type="button" className="num w-10 text-center text-[0.62rem] text-muted hover:text-cyan" onClick={pz.reset} title="Fit the whole map" data-testid="map-zoom-reset">
+              {Math.round(pz.view.s * 100)}%
+            </button>
+            <Button size="xs" variant="ghost" icon="plus" onClick={() => pz.zoomBy(1.5)} disabled={pz.view.s >= 6} aria-label="Zoom in" data-testid="map-zoom-in" />
           </span>
           {isDm && <Toggle on={editing} onChange={setEditing} color="crimson" label={editing ? "Editing" : "Edit"} />}
         </span>
       </section>
-      {canEdit && <div className="border border-crimson/50 bg-crimson/5 px-3 py-1.5 text-xs text-crimson" data-testid="map-edit-hint">Click the map to drop a new location. Drag a pin to move it. Click a pin to rewrite it.</div>}
+
+      {canEdit && (
+        <div className="hud-panel flex flex-wrap items-center gap-2 px-3 py-1.5 text-xs" style={{ ["--panel-accent" as string]: "var(--color-crimson)" }} data-testid="map-edit-tools">
+          <span className="font-display text-[0.5rem] tracking-[0.2em] text-crimson">DM</span>
+          {(
+            [
+              ["add", "Add location", "map-pin-plus"],
+              ["draw", "Draw zone", "pentagon"],
+              ["crew", map.party ? "Move crew" : "Place crew", "users-round"],
+            ] as const
+          ).map(([t, label, icon]) => (
+            <Button
+              key={t}
+              size="xs"
+              variant={tool === t ? "solid" : "outline"}
+              color="crimson"
+              icon={icon}
+              onClick={() => {
+                setDrawing([]);
+                setTool(tool === t ? "select" : t);
+              }}
+              aria-pressed={tool === t}
+              data-testid={`map-tool-${t}`}
+            >
+              {label}
+            </Button>
+          ))}
+          {map.party && (
+            <Button size="xs" variant="ghost" icon="user-round-x" disabled={setParty.isPending} onClick={() => setParty.mutate({ mapId: map.id, position: null })} data-testid="map-crew-remove">
+              Remove crew marker
+            </Button>
+          )}
+          {tool === "draw" && (
+            <span className="flex items-center gap-1.5" data-testid="map-draw-bar">
+              <span className="num text-muted">{drawing.length} corners</span>
+              <Button size="xs" variant="ghost" icon="undo-2" disabled={drawing.length === 0} onClick={() => setDrawing(drawing.slice(0, -1))}>
+                Undo
+              </Button>
+              <Button size="xs" variant="solid" color="ok" icon="check" disabled={drawing.length < 3} onClick={finishDrawing} data-testid="map-draw-finish">
+                Finish
+              </Button>
+            </span>
+          )}
+          <span className="text-muted">{tool === "select" ? "Drag a pin, the crew marker or a zone corner to move it. Click a pin or a zone to rewrite it." : TOOL_HINT[tool]}</span>
+        </div>
+      )}
+      {!canEdit && tool === "ping" && <div className="border border-amber/50 bg-amber/5 px-3 py-1.5 text-xs text-amber" data-testid="map-ping-hint">{TOOL_HINT.ping}</div>}
 
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="hud-panel overflow-auto p-1" style={{ ["--panel-accent" as string]: "var(--color-line-2)", maxHeight: "82vh" }} data-testid="map-viewport">
-          <div ref={stage} className={clsx("relative select-none", canEdit && "cursor-crosshair")} style={{ width: `${zoom * 100}%`, aspectRatio: `${map.width} / ${map.height}` }} onClick={addAt} data-testid="map-stage">
-            <img src={map.imageUrl} alt={`${map.name} map`} className="pointer-events-none absolute inset-0 h-full w-full" draggable={false} />
-            {map.locations.map((l) => {
-              const m = MAP_LOCATION_KIND_META[l.kind];
-              const pos = drag?.id === l.id ? drag : draft?.id === l.id ? draft : l;
-              const on = selectedId === l.id;
-              const dim = (search || kind) && !list.includes(l);
-              return (
+        <div className="hud-panel p-1" style={{ ["--panel-accent" as string]: "var(--color-line-2)" }}>
+          <div ref={viewport} className={clsx("relative w-full overflow-hidden select-none", tool === "select" ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair")} style={{ aspectRatio: `${map.width} / ${map.height}`, touchAction: "none" }} {...pz.handlers} data-testid="map-viewport" data-zoom={pz.view.s.toFixed(2)}>
+            <div ref={stage} className="absolute inset-0 origin-top-left" style={{ transform: `translate(${pz.view.x}px, ${pz.view.y}px) scale(${pz.view.s})` }} onClick={onStageClick} data-testid="map-stage">
+              <img src={map.imageUrl} alt={`${map.name} map`} className="pointer-events-none absolute inset-0 h-full w-full" draggable={false} />
+
+              {(zonesOn || drawing.length > 0) && (
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" data-testid="map-zones">
+                  {zonesOn &&
+                    map.territories.map((t) => {
+                      const on = selection?.type === "territory" && selection.id === t.id;
+                      return (
+                        <polygon
+                          key={t.id}
+                          points={zonePoints(t).map((p) => p.join(",")).join(" ")}
+                          className={clsx("map-zone transition-[fill-opacity]", tool === "select" && "pointer-events-auto cursor-pointer")}
+                          style={{ fill: `var(--color-${zoneDraft?.id === t.id ? zoneDraft.color : t.color})`, stroke: `var(--color-${zoneDraft?.id === t.id ? zoneDraft.color : t.color})` }}
+                          fillOpacity={on ? 0.32 : 0.1}
+                          strokeOpacity={on ? 1 : 0.55}
+                          strokeWidth={on ? 2.5 : 1.5}
+                          strokeDasharray={t.visibleToPlayers ? undefined : "6 4"}
+                          vectorEffect="non-scaling-stroke"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!pz.moved() && !drag) pickZone(t);
+                          }}
+                          data-testid="map-zone"
+                          data-name={t.name}
+                        >
+                          <title>{t.name}</title>
+                        </polygon>
+                      );
+                    })}
+                  {zoneDraft && !zoneDraft.id && <polygon points={zoneDraft.points.map((p) => p.join(",")).join(" ")} style={{ fill: `var(--color-${zoneDraft.color})`, stroke: `var(--color-${zoneDraft.color})` }} fillOpacity={0.3} strokeWidth={2.5} vectorEffect="non-scaling-stroke" />}
+                  {drawing.length > 0 && <polyline points={drawing.map((p) => p.join(",")).join(" ")} fill="none" stroke="var(--color-crimson)" strokeWidth={2} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
+                </svg>
+              )}
+              {drawing.map((p, i) => (
+                <span key={i} className="pointer-events-none absolute z-30 h-2 w-2 -translate-x-1/2 -translate-y-1/2 bg-crimson" style={{ left: `${p[0]}%`, top: `${p[1]}%`, ...pinScale }} />
+              ))}
+              {/* Corners of the zone being edited: drag to reshape. */}
+              {canEdit &&
+                zoneDraft?.id &&
+                tool === "select" &&
+                zoneDraft.points.map((p, i) => {
+                  const id = `corner:${zoneDraft.id}:${i}`;
+                  const pos = at(id, { x: p[0], y: p[1] });
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      className="absolute z-30 h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-grab border border-bg-0 bg-text"
+                      style={{ left: `${pos.x}%`, top: `${pos.y}%`, touchAction: "none", ...pinScale }}
+                      onClick={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => startDrag(e, id, { x: p[0], y: p[1] })}
+                      onPointerMove={moveDrag}
+                      onPointerUp={() => endDrag((np) => setZoneDraft({ ...zoneDraft, points: zoneDraft.points.map((q, j) => (j === i ? [np.x, np.y] : q)) }))}
+                      aria-label={`Corner ${i + 1}`}
+                      data-testid="map-zone-corner"
+                    />
+                  );
+                })}
+
+              {map.locations.map((l) => {
+                const m = MAP_LOCATION_KIND_META[l.kind];
+                const pos = at(l.id, draft?.id === l.id ? draft : l);
+                const on = selection?.type === "location" && selection.id === l.id;
+                const dim = (search || kind) && !list.includes(l);
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    className={clsx("map-pin group absolute z-10 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center", on && "z-20", canEdit && tool === "select" && "cursor-grab", tool !== "select" && "pointer-events-none", dim && "opacity-25")}
+                    style={{ left: `${pos.x}%`, top: `${pos.y}%`, touchAction: canEdit ? "none" : undefined, ...pinScale }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!drag?.moved && !pz.moved()) pickLocation(l);
+                    }}
+                    onPointerDown={(e) => startDrag(e, l.id, l)}
+                    onPointerMove={moveDrag}
+                    onPointerUp={() =>
+                      endDrag((p) => {
+                        saveLocation.mutate({ mapId: map.id, id: l.id, body: { ...toLocationDraft(l), ...p } });
+                        if (draft?.id === l.id) setDraft({ ...draft, ...p });
+                      })
+                    }
+                    aria-label={l.name}
+                    aria-pressed={on}
+                    data-testid="map-pin"
+                    data-hidden={!l.visibleToPlayers}
+                  >
+                    <span
+                      className={clsx("flex items-center justify-center rounded-full border-2 transition-all", on ? "h-4 w-4" : "h-2.5 w-2.5 group-hover:h-3.5 group-hover:w-3.5", !l.visibleToPlayers && "border-dashed")}
+                      style={{ borderColor: `var(--color-${m.color})`, background: on ? `var(--color-${m.color})` : "rgba(4,6,10,0.75)", boxShadow: `0 0 ${on ? 14 : 6}px var(--color-${m.color})` }}
+                    />
+                    {l.myNote && <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-text" title="You have a note here" />}
+                    <span className={clsx("pointer-events-none absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 whitespace-nowrap border bg-bg-0/95 px-1.5 py-0.5 text-[0.62rem] text-text", on ? "block" : "hidden group-hover:block group-focus-visible:block")} style={{ borderColor: `var(--color-${m.color})` }}>
+                      {l.name}
+                      {l.linkMapId && " →"}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {map.party && (
                 <button
-                  key={l.id}
                   type="button"
-                  className={clsx("map-pin group absolute z-10 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center", on && "z-20", canEdit && "cursor-grab", dim && "opacity-25")}
-                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, touchAction: canEdit ? "none" : undefined }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!drag?.moved) pick(l);
-                  }}
-                  onPointerDown={(e) => onPinDown(e, l)}
-                  onPointerMove={onPinMove}
-                  onPointerUp={() => onPinUp(l)}
-                  aria-label={l.name}
-                  aria-pressed={on}
-                  data-testid="map-pin"
-                  data-hidden={!l.visibleToPlayers}
+                  className={clsx("absolute z-20 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center", canEdit && tool === "select" ? "cursor-grab" : "pointer-events-none")}
+                  style={{ left: `${at("crew", map.party).x}%`, top: `${at("crew", map.party).y}%`, touchAction: "none", ...pinScale }}
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => startDrag(e, "crew", map.party!)}
+                  onPointerMove={moveDrag}
+                  onPointerUp={() => endDrag((p) => setParty.mutate({ mapId: map.id, position: p }))}
+                  aria-label="The crew"
+                  data-testid="map-crew"
                 >
-                  <span
-                    className={clsx("block rounded-full border-2 transition-all", on ? "h-4 w-4" : "h-2.5 w-2.5 group-hover:h-3.5 group-hover:w-3.5", !l.visibleToPlayers && "border-dashed")}
-                    style={{ borderColor: `var(--color-${m.color})`, background: on ? `var(--color-${m.color})` : "rgba(4,6,10,0.75)", boxShadow: `0 0 ${on ? 14 : 6}px var(--color-${m.color})` }}
-                  />
-                  <span className={clsx("pointer-events-none absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 whitespace-nowrap border bg-bg-0/95 px-1.5 py-0.5 text-[0.62rem] text-text", on ? "block" : "hidden group-hover:block group-focus-visible:block")} style={{ borderColor: `var(--color-${m.color})` }}>
-                    {l.name}
+                  <span className="absolute inset-0 animate-ping rounded-full border-2 border-ok opacity-60" />
+                  <span className="relative flex h-6 w-6 items-center justify-center rounded-full border-2 border-ok bg-bg-0 text-ok shadow-[0_0_12px_var(--color-ok)]">
+                    <Icon name="users-round" size={12} />
                   </span>
+                  <span className="pointer-events-none absolute top-full left-1/2 mt-0.5 -translate-x-1/2 whitespace-nowrap border border-ok bg-bg-0/95 px-1.5 py-0.5 text-[0.6rem] font-semibold text-ok">The crew</span>
                 </button>
-              );
-            })}
-            {draft && !draft.id && (
-              <span className="pointer-events-none absolute z-30 h-4 w-4 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-2 border-crimson bg-crimson/40" style={{ left: `${draft.x}%`, top: `${draft.y}%` }} data-testid="map-draft-pin" />
-            )}
+              )}
+              {draft && !draft.id && <span className="pointer-events-none absolute z-30 h-4 w-4 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-2 border-crimson bg-crimson/40" style={{ left: `${draft.x}%`, top: `${draft.y}%`, ...pinScale }} data-testid="map-draft-pin" />}
+              {pings.map((p) => (
+                <span key={p.key} className="pointer-events-none absolute z-40 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center" style={{ left: `${p.x}%`, top: `${p.y}%`, ...pinScale }} data-testid="map-ping">
+                  <span className="absolute inset-0 animate-ping rounded-full border-2 border-amber" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber shadow-[0_0_14px_var(--color-amber)]" />
+                  <span className="absolute top-full left-1/2 -translate-x-1/2 whitespace-nowrap bg-bg-0/90 px-1 text-[0.6rem] text-amber">{p.name}</span>
+                </span>
+              ))}
+            </div>
           </div>
         </div>
 
-        <aside className="space-y-3" data-testid="map-panel">
+        <aside ref={panel} className="scroll-mt-28 space-y-3" data-testid="map-panel">
           {draft && canEdit ? (
             <LocationForm
               draft={draft}
               setDraft={setDraft}
               busy={saveLocation.isPending}
+              maps={all.filter((m) => m.id !== map.id)}
+              entries={entries.data ?? []}
+              missions={missions.data ?? []}
               onCancel={() => setDraft(null)}
               onSave={async () => {
                 const { id, ...body } = draft;
                 const saved = await saveLocation.mutateAsync({ mapId: map.id, id, body });
-                setSelectedId(saved.id);
+                setSelection({ type: "location", id: saved.id });
                 setDraft(null);
               }}
               onDelete={
@@ -165,15 +423,60 @@ export function CityMaps({ campaignId, isDm }: { campaignId: string; isDm: boole
                   ? () => {
                       deleteLocation.mutate({ mapId: map.id, id: draft.id! });
                       setDraft(null);
-                      setSelectedId(null);
+                      setSelection(null);
+                    }
+                  : undefined
+              }
+            />
+          ) : zoneDraft && canEdit ? (
+            <TerritoryForm
+              draft={zoneDraft}
+              setDraft={setZoneDraft}
+              busy={saveTerritory.isPending}
+              redrawing={tool === "draw"}
+              onRedraw={() => {
+                setDrawing([]);
+                setTool(tool === "draw" ? "select" : "draw");
+              }}
+              onCancel={() => {
+                setZoneDraft(null);
+                setDrawing([]);
+                setTool("select");
+              }}
+              onSave={async () => {
+                const { id, ...body } = zoneDraft;
+                const saved = await saveTerritory.mutateAsync({ mapId: map.id, id, body });
+                setSelection({ type: "territory", id: saved.id });
+                setZoneDraft(null);
+              }}
+              onDelete={
+                zoneDraft.id
+                  ? () => {
+                      deleteTerritory.mutate({ mapId: map.id, id: zoneDraft.id! });
+                      setZoneDraft(null);
+                      setSelection(null);
                     }
                   : undefined
               }
             />
           ) : editMap && canEdit ? (
             <MapForm campaignId={campaignId} map={map} onClose={() => setEditMap(false)} />
-          ) : selected ? (
-            <LocationCard location={selected} isDm={isDm} onClose={() => setSelectedId(null)} onEdit={canEdit ? () => setDraft(toDraft(selected)) : undefined} />
+          ) : selectedLocation ? (
+            <LocationCard
+              campaignId={campaignId}
+              location={selectedLocation}
+              isDm={isDm}
+              leadsTo={all.find((m) => m.id === selectedLocation.linkMapId) ?? null}
+              entries={(entries.data ?? []).filter((e) => selectedLocation.entryIds.includes(e.id))}
+              missions={(missions.data ?? []).filter((m) => selectedLocation.missionIds.includes(m.id))}
+              links={links}
+              onTravel={goToMap}
+              onPing={() => ping.mutate({ mapId: map.id, x: selectedLocation.x, y: selectedLocation.y })}
+              onClose={() => setSelection(null)}
+              onEdit={canEdit ? () => setDraft(toLocationDraft(selectedLocation)) : undefined}
+            />
+          ) : selectedZone ? (
+            <TerritoryCard territory={selectedZone} isDm={isDm} onClose={() => setSelection(null)} onEdit={canEdit ? () => setZoneDraft(toTerritoryDraft(selectedZone)) : undefined} />
           ) : (
             <section className="hud-panel space-y-1.5 p-3 text-xs" style={{ ["--panel-accent" as string]: "var(--color-cyan)" }} data-testid="map-about">
               <div className="flex items-start gap-2">
@@ -188,9 +491,12 @@ export function CityMaps({ campaignId, isDm }: { campaignId: string; isDm: boole
                 )}
               </div>
               {map.description && <p className="whitespace-pre-wrap text-muted">{map.description}</p>}
-              <p className="text-dim">Pick a location on the map or in the list.</p>
+              {map.party && <p className="text-ok">◉ The crew is on this map.</p>}
+              <p className="text-dim">Drag to move around, scroll or pinch to zoom. Pick a location or a zone.</p>
             </section>
           )}
+
+          <GangControl territories={map.territories} selectedId={selection?.type === "territory" ? selection.id : null} onPick={pickZone} />
 
           <section className="hud-panel p-2" style={{ ["--panel-accent" as string]: "var(--color-line-2)" }}>
             <div className="mb-1.5 flex items-center gap-2">
@@ -201,17 +507,19 @@ export function CityMaps({ campaignId, isDm }: { campaignId: string; isDm: boole
               <Chips<MapLocationKind | ""> label="Kind" size="xs" value={kind} onChange={setKind} options={[{ value: "", label: "All" }, ...kinds.map((k) => ({ value: k, label: MAP_LOCATION_KIND_META[k].label, color: MAP_LOCATION_KIND_META[k].color }))]} />
             </div>
             {list.length === 0 && <Empty icon="map-pin">{map.locations.length === 0 ? "No locations yet." : "No location matches."}</Empty>}
-            <ul className="max-h-[46vh] space-y-0.5 overflow-auto" data-testid="map-location-list">
+            <ul className="max-h-[40vh] space-y-0.5 overflow-auto" data-testid="map-location-list">
               {list.map((l) => {
                 const m = MAP_LOCATION_KIND_META[l.kind];
+                const on = selection?.type === "location" && selection.id === l.id;
                 return (
                   <li key={l.id}>
-                    <button type="button" className={clsx("flex w-full min-w-0 items-center gap-2 border px-2 py-1 text-left text-xs", selectedId === l.id ? "border-cyan/70 bg-cyan/10" : "border-transparent hover:border-line-2")} onClick={() => pick(l)} data-testid="map-location-row">
+                    <button type="button" className={clsx("flex w-full min-w-0 items-center gap-2 border px-2 py-1 text-left text-xs", on ? "border-cyan/70 bg-cyan/10" : "border-transparent hover:border-line-2")} onClick={() => pickLocation(l, true)} data-testid="map-location-row">
                       <Icon name={m.icon} size={13} style={{ color: `var(--color-${m.color})` }} className="shrink-0" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-text">{l.name}</span>
                         {(l.summary || l.controlledBy) && <span className="block truncate text-[0.65rem] text-dim">{[l.controlledBy, l.summary].filter(Boolean).join(" · ")}</span>}
                       </span>
+                      {l.myNote && <Icon name="sticky-note" size={11} className="shrink-0 text-muted" />}
                       {!l.visibleToPlayers && <Badge color="crimson">hidden</Badge>}
                     </button>
                   </li>
@@ -222,121 +530,5 @@ export function CityMaps({ campaignId, isDm }: { campaignId: string; isDm: boole
         </aside>
       </div>
     </div>
-  );
-}
-
-function LocationCard({ location: l, isDm, onClose, onEdit }: { location: MapLocationDto; isDm: boolean; onClose: () => void; onEdit?: () => void }) {
-  const m = MAP_LOCATION_KIND_META[l.kind];
-  return (
-    <section className="hud-panel lit space-y-2 p-3 text-xs" style={{ ["--panel-accent" as string]: `var(--color-${m.color})` }} data-testid="map-location-card">
-      <div className="flex items-start gap-2">
-        <span className="tile shrink-0" style={{ ["--tile-color" as string]: `var(--color-${m.color})`, width: 34, height: 34 }}>
-          <Icon name={m.icon} size={16} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[0.95rem] font-semibold text-text">{l.name}</h2>
-          <p className="text-muted">{m.label}</p>
-        </div>
-        {onEdit && <Button size="xs" variant="ghost" icon="pencil" onClick={onEdit} aria-label="Edit location" />}
-        <Button size="xs" variant="ghost" icon="x" onClick={onClose} aria-label="Close" />
-      </div>
-      {isDm && !l.visibleToPlayers && <Badge color="crimson">hidden from players</Badge>}
-      {l.summary && <p className="text-text">{l.summary}</p>}
-      {l.controlledBy && (
-        <p className="text-muted">
-          Controlled by <span className="text-amber">{l.controlledBy}</span>
-        </p>
-      )}
-      <p className="whitespace-pre-wrap text-muted">{l.description || "Nothing more is known about this place yet."}</p>
-    </section>
-  );
-}
-
-function LocationForm({ draft, setDraft, onSave, onCancel, onDelete, busy }: { draft: Draft; setDraft: (d: Draft) => void; onSave: () => void; onCancel: () => void; onDelete?: () => void; busy: boolean }) {
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
-  return (
-    <form
-      className="hud-panel lit space-y-2.5 p-3"
-      style={{ ["--panel-accent" as string]: "var(--color-crimson)" }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave();
-      }}
-      data-testid="map-location-form"
-    >
-      <div className="flex items-center gap-2">
-        <span className="font-display text-[0.6rem] tracking-[0.2em] text-crimson">{draft.id ? "EDIT LOCATION" : "NEW LOCATION"}</span>
-        {onDelete && <span className="ml-auto"><ConfirmButton size="xs" label="Delete" confirmLabel="Remove this pin?" onConfirm={onDelete} /></span>}
-      </div>
-      <Field label="Name">
-        <Input value={draft.name} onChange={(e) => set("name", e.target.value)} required autoFocus />
-      </Field>
-      <div className="grid grid-cols-2 gap-2.5">
-        <Field label="Kind">
-          <Select value={draft.kind} onChange={(e) => set("kind", e.target.value as MapLocationKind)}>
-            {MAP_LOCATION_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {MAP_LOCATION_KIND_META[k].label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Controlled by">
-          <Input value={draft.controlledBy} onChange={(e) => set("controlledBy", e.target.value)} placeholder="Gang, corp…" />
-        </Field>
-      </div>
-      <Field label="Short line">
-        <Input value={draft.summary} onChange={(e) => set("summary", e.target.value)} placeholder="Underground fights · Betting" />
-      </Field>
-      <Field label="Description">
-        <Textarea value={draft.description} onChange={(e) => set("description", e.target.value)} className="min-h-[110px]" placeholder="What the crew knows about this place…" />
-      </Field>
-      <Toggle on={draft.visibleToPlayers} onChange={(v) => set("visibleToPlayers", v)} color="cyan" label={draft.visibleToPlayers ? "Players see this location" : "Hidden: only you see it"} />
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="solid" color="crimson" icon="save" disabled={busy || !draft.name.trim()}>
-          Save
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function MapForm({ campaignId, map, onClose }: { campaignId: string; map: CampaignMapDto; onClose: () => void }) {
-  const save = useSaveMap(campaignId);
-  const [form, setForm] = useState({ name: map.name, subtitle: map.subtitle, description: map.description, visibleToPlayers: map.visibleToPlayers });
-  return (
-    <form
-      className="hud-panel lit space-y-2.5 p-3"
-      style={{ ["--panel-accent" as string]: "var(--color-crimson)" }}
-      onSubmit={async (e) => {
-        e.preventDefault();
-        await save.mutateAsync({ id: map.id, body: form });
-        onClose();
-      }}
-      data-testid="map-form"
-    >
-      <span className="font-display text-[0.6rem] tracking-[0.2em] text-crimson">EDIT MAP</span>
-      <Field label="Name">
-        <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-      </Field>
-      <Field label="Subtitle">
-        <Input value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} />
-      </Field>
-      <Field label="About">
-        <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-[110px]" />
-      </Field>
-      <Toggle on={form.visibleToPlayers} onChange={(v) => setForm({ ...form, visibleToPlayers: v })} color="cyan" label={form.visibleToPlayers ? "Players see this map" : "Hidden: only you see this map"} />
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="solid" color="crimson" icon="save" disabled={save.isPending || !form.name.trim()}>
-          Save
-        </Button>
-      </div>
-    </form>
   );
 }

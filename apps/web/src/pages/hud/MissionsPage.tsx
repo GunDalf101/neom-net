@@ -1,7 +1,9 @@
 import { MISSION_KINDS, MISSION_KIND_META, type MissionDto, type MissionKind } from "@neom/shared";
 import clsx from "clsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useCharacters, useItemDefinitions, useMissionOp, useRespondMission, useMissions } from "@/api/hooks";
+import { OnTheMap } from "@/components/maps/OnTheMap";
 import { Badge, Bar, Button, Empty, Icon, Input, Spinner, Toggle } from "@/components/ui";
 import { useHud } from "./HudShell";
 
@@ -17,6 +19,19 @@ export function MissionsPage() {
   const [kind, setKind] = useState<MissionKind>("main");
   const [openId, setOpenId] = useState<string | null>(null);
   const list = missions.data ?? [];
+  // Deep link from the map: ?mission=<id> opens that mission on its tab.
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("mission");
+  useEffect(() => {
+    if (!wanted || list.length === 0) return;
+    const target = list.find((m) => m.id === wanted);
+    if (target) {
+      setKind(target.kind);
+      setOpenId(target.id);
+    }
+    params.delete("mission");
+    setParams(params, { replace: true });
+  }, [wanted, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const inTab = list.filter((m) => m.kind === kind);
   const order: MissionDto["status"][] = ["active", "available", "completed", "failed"];
   const sorted = [...inTab].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
@@ -85,6 +100,7 @@ function MissionRow({ m, open, onToggle, characterId, campaignId, isDm }: { m: M
       {open && (
         <div className="space-y-2 border-t border-line/60 p-3 text-sm" data-testid="mission-details">
           <p className="whitespace-pre-wrap text-muted">{m.description || "No briefing."}</p>
+          <OnTheMap campaignId={campaignId} missionId={m.id} href={(id) => `../map?loc=${id}`} />
           {assignedToMe && isOpen && meta.refusable && (
             <div className="flex flex-wrap items-center gap-2 border p-2 text-xs" style={{ borderColor: `color-mix(in srgb, ${color} 40%, transparent)`, background: `color-mix(in srgb, ${color} 6%, transparent)` }} data-testid="mission-response">
               {myAnswer === "pending" ? <span style={{ color }}>The DM offers you this mission.</span> : <span className="text-muted">You {myAnswer} this mission. You can change your answer until it closes.</span>}

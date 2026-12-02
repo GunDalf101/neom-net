@@ -369,6 +369,10 @@ export const MAP_LOCATION_KIND_META: Record<MapLocationKind, { label: string; ic
   exit: { label: "Way out", icon: "arrow-right-left", color: "ok" },
 };
 
+/** Theme colours a gang territory can be drawn in. */
+export const MAP_TERRITORY_COLORS = ["crimson", "magenta", "violet", "amber", "blue", "lime", "cyan", "ok", "muted"] as const;
+export type MapTerritoryColor = (typeof MAP_TERRITORY_COLORS)[number];
+
 // ---------- Reputation ----------
 export const REPUTATION_MIN = -100;
 export const REPUTATION_MAX = 100;

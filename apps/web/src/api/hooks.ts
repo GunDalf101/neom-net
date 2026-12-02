@@ -32,6 +32,8 @@ import type {
   MapInput,
   MapLocationDto,
   MapLocationInput,
+  MapTerritoryDto,
+  MapTerritoryInput,
   HpActionInput,
   ItemActionInput,
   ItemDefinitionDto,
@@ -446,6 +448,35 @@ export function useSaveMapLocation(cid: string) {
 export function useDeleteMapLocation(cid: string) {
   const qc = useQueryClient();
   return useMutation(withToast({ mutationFn: ({ mapId, id }: { mapId: string; id: string }) => api.delete(`/campaigns/${cid}/maps/${mapId}/locations/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: qk.maps(cid) }) }));
+}
+export function useSaveMapTerritory(cid: string) {
+  const qc = useQueryClient();
+  return useMutation(
+    withToast({
+      mutationFn: ({ mapId, id, body }: { mapId: string; id?: string; body: MapTerritoryInput }) => (id ? api.put<MapTerritoryDto>(`/campaigns/${cid}/maps/${mapId}/territories/${id}`, body) : api.post<MapTerritoryDto>(`/campaigns/${cid}/maps/${mapId}/territories`, body)),
+      onSuccess: () => qc.invalidateQueries({ queryKey: qk.maps(cid) }),
+    }),
+  );
+}
+export function useDeleteMapTerritory(cid: string) {
+  const qc = useQueryClient();
+  return useMutation(withToast({ mutationFn: ({ mapId, id }: { mapId: string; id: string }) => api.delete(`/campaigns/${cid}/maps/${mapId}/territories/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: qk.maps(cid) }) }));
+}
+export function useSetMapParty(cid: string) {
+  const qc = useQueryClient();
+  return useMutation(withToast({ mutationFn: ({ mapId, position }: { mapId: string; position: { x: number; y: number } | null }) => api.put<CampaignMapDto>(`/campaigns/${cid}/maps/${mapId}/party`, { position }), onSuccess: () => qc.invalidateQueries({ queryKey: qk.maps(cid) }) }));
+}
+export function usePingMap(cid: string) {
+  return useMutation(withToast({ mutationFn: ({ mapId, x, y }: { mapId: string; x: number; y: number }) => api.post(`/campaigns/${cid}/maps/${mapId}/ping`, { x, y }) }));
+}
+export function useSaveMapNote(cid: string) {
+  const qc = useQueryClient();
+  return useMutation(
+    withToast({
+      mutationFn: ({ mapId, locationId, body }: { mapId: string; locationId: string; body: string }) => api.put<MapLocationDto>(`/campaigns/${cid}/maps/${mapId}/locations/${locationId}/note`, { body }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: qk.maps(cid) }),
+    }),
+  );
 }
 export const useCastShard = (id: string) => characterMutation<{ shardId: string; slotLevel?: number; note?: string }>(id, (body) => api.post(`/characters/${id}/shards/cast`, body))();
 export function useSaveAbility(cid: string) {

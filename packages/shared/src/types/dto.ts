@@ -10,6 +10,7 @@ import type {
   ItemCategory,
   ItemStatus,
   MapLocationKind,
+  MapTerritoryColor,
   MissionKind,
   PlanKind,
   Rarity,
@@ -214,6 +215,25 @@ export interface MapLocationDto {
   controlledBy: string;
   description: string;
   visibleToPlayers: boolean;
+  /** Another map this place leads to. */
+  linkMapId: string | null;
+  /** Linked encyclopedia entries and missions; the viewer only resolves the ones they can see. */
+  entryIds: string[];
+  missionIds: string[];
+  /** The viewer's own private note. */
+  myNote: string;
+}
+export interface MapTerritoryDto {
+  id: string;
+  mapId: string;
+  name: string;
+  color: MapTerritoryColor;
+  /** Corners as [x, y] percentages of the image. */
+  points: [number, number][];
+  controlPercent: number | null;
+  summary: string;
+  description: string;
+  visibleToPlayers: boolean;
 }
 export interface CampaignMapDto {
   id: string;
@@ -229,6 +249,9 @@ export interface CampaignMapDto {
   visibleToPlayers: boolean;
   sortOrder: number;
   locations: MapLocationDto[];
+  territories: MapTerritoryDto[];
+  /** Where the crew is, if it is on this map. */
+  party: { x: number; y: number } | null;
 }
 
 export interface CharacterPlanDto {
@@ -756,6 +779,8 @@ export interface ServerToClientEvents {
   "character.updated": (payload: { campaignId: string; characterId: string }) => void;
   "character.deleted": (payload: { campaignId: string; characterId: string }) => void;
   "campaign.updated": (payload: { campaignId: string }) => void;
+  /** Someone flashed a spot on a map. */
+  "map.ping": (payload: { campaignId: string; mapId: string; x: number; y: number; userId: string; name: string }) => void;
   "event.created": (event: CampaignEventDto) => void;
   "roll.created": (roll: DiceRollDto) => void;
   "encounter.updated": (payload: { campaignId: string; encounterId: string }) => void;

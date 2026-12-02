@@ -1,20 +1,22 @@
 import { ENCYCLOPEDIA_KINDS, ENCYCLOPEDIA_KIND_META, type EncyclopediaEntryDto, type EncyclopediaEntryInput, type EncyclopediaKind } from "@neom/shared";
 import clsx from "clsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useDeleteEncyclopediaEntry, useEncyclopedia, useItemDefinitions, useNpcs, useSaveEncyclopediaEntry } from "@/api/hooks";
 import { Portrait, PortraitPicker } from "@/components/hud/Portrait";
+import { OnTheMap } from "@/components/maps/OnTheMap";
 import { Badge, Button, ConfirmButton, Empty, Field, Icon, Input, Modal, Select, Spinner, Textarea, Toggle } from "@/components/ui";
 import { useHud } from "./HudShell";
 
 /** HUD tab: what the crew knows about the world. The DM writes; players read what is published. */
 export function EncyclopediaPage() {
   const { campaign, isDm } = useHud();
-  return <EncyclopediaBoard campaignId={campaign.id} isDm={isDm} />;
+  return <EncyclopediaBoard campaignId={campaign.id} isDm={isDm} mapHref={(id) => `../map?loc=${id}`} />;
 }
 
 const empty = (kind: EncyclopediaKind): EncyclopediaEntryInput => ({ kind, name: "", body: "", imageUrl: null, refId: null, visibleToPlayers: true });
 
-export function EncyclopediaBoard({ campaignId, isDm }: { campaignId: string; isDm: boolean }) {
+export function EncyclopediaBoard({ campaignId, isDm, mapHref }: { campaignId: string; isDm: boolean; /** Where a linked map location opens; without it no map chips are shown. */ mapHref?: (locationId: string) => string }) {
   const entries = useEncyclopedia(campaignId);
   const del = useDeleteEncyclopediaEntry(campaignId);
   const npcs = useNpcs(campaignId);
@@ -24,6 +26,19 @@ export function EncyclopediaBoard({ campaignId, isDm }: { campaignId: string; is
   const [editing, setEditing] = useState<EncyclopediaEntryDto | "new" | null>(null);
   const [filter, setFilter] = useState("");
   const all = entries.data ?? [];
+  // Deep link from the map: ?entry=<id> opens that entry on its tab.
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("entry");
+  useEffect(() => {
+    if (!wanted || all.length === 0) return;
+    const target = all.find((e) => e.id === wanted);
+    if (target) {
+      setKind(target.kind);
+      setOpenId(target.id);
+    }
+    params.delete("entry");
+    setParams(params, { replace: true });
+  }, [wanted, all.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const meta = ENCYCLOPEDIA_KIND_META[kind];
   const list = all.filter((e) => e.kind === kind && (!filter || e.name.toLowerCase().includes(filter.toLowerCase()) || e.body.toLowerCase().includes(filter.toLowerCase())));
 
@@ -90,6 +105,7 @@ export function EncyclopediaBoard({ campaignId, isDm }: { campaignId: string; is
                 <div className="space-y-2 border-t border-line/60 p-3 text-sm" data-testid="encyclopedia-details">
                   {image && <img src={image} alt="" className="max-h-56 w-full object-cover" style={{ clipPath: "polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px))" }} />}
                   <p className="whitespace-pre-wrap text-muted">{e.body || link?.blurb || "No entry text yet."}</p>
+                  {mapHref && <OnTheMap campaignId={campaignId} entryId={e.id} href={mapHref} />}
                   {isDm && (
                     <div className="flex justify-end gap-2">
                       <Button size="xs" variant="ghost" icon="pencil" onClick={() => setEditing(e)}>
