@@ -1,0 +1,42 @@
+name: Deploy
+
+# Render's own auto-deploy has not been firing for this service, so every push to the default branch (or to dev)
+# asks Render to deploy through a Deploy Hook instead. Render then builds that commit exactly as render.yaml says;
+# a build that fails there leaves the running version untouched.
+#
+# One-time setup, in the repository's Settings → Secrets and variables → Actions:
+#   RENDER_DEPLOY_HOOK_URL      Render dashboard → neom-net service → Settings → Deploy Hook (the whole URL)
+#   RENDER_DEPLOY_HOOK_URL_DEV  optional: the hook of a second service that tracks the dev branch
+# A Render service deploys one branch (Settings → Branch). Without the DEV secret, a push to dev is skipped with a note.
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Trigger Render deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask Render to deploy this commit
+        env:
+          HOOK: ${{ github.ref_name == 'dev' && secrets.RENDER_DEPLOY_HOOK_URL_DEV || secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::No Render deploy hook secret for '${GITHUB_REF_NAME}'. Add it under Settings → Secrets and variables → Actions (see the top of this file)."
+            exit 0
+          fi
+          # The hook URL is a credential: never echo it. `ref` pins the deploy to the commit that was pushed.
+          code=$(curl -sS -o /tmp/render.json -w '%{http_code}' -X POST "${HOOK}$(echo "$HOOK" | grep -q '?' && echo '&' || echo '?')ref=${GITHUB_SHA}")
+          echo "Render answered HTTP $code"
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "::error::Render refused the deploy hook (HTTP $code). Check that the secret holds the current hook URL."
+            exit 1
+          fi
+          echo "Deploy of ${GITHUB_SHA::7} requested. Follow it in the Render dashboard → Events."
