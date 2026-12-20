@@ -82,18 +82,23 @@ export function DmShell() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-2 overflow-x-auto border-b border-line bg-bg-0/90 px-3 py-1.5 backdrop-blur md:hidden">
-          <span className="font-display text-xs font-black tracking-widest text-crimson">DM//</span>
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={`${base}/${n.to}`} end={n.end} className={({ isActive }) => clsx("hud-tab !px-2 !text-[0.55rem]", isActive && "active danger")}>
-              <Icon name={n.icon} size={12} />
-            </NavLink>
-          ))}
+          <span className="font-display text-xs font-black tracking-widest text-crimson">
+            DM<span className="text-text">//</span>CONTROL
+          </span>
           <NotificationBell campaignId={campaignId} userId={me.data.id} className="ml-auto shrink-0" onOpenChat={() => setChat(true)} />
           <Button size="xs" color={live ? "crimson" : "ok"} onClick={() => control.mutate(live ? "end" : "start")}>
             {live ? "End" : "Live"}
           </Button>
         </header>
-        <main className="flex-1 p-3">
+        <nav className="mobile-tabs danger md:hidden" aria-label="Sections" data-testid="mobile-tabs">
+          {NAV.map((n) => (
+            <NavLink key={n.to} to={`${base}/${n.to}`} end={n.end} className={({ isActive }) => clsx("mobile-tab", isActive && "active")}>
+              <Icon name={n.icon} size={18} />
+              <span>{n.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <main className="flex-1 p-3 pb-24 md:pb-3">
           <Outlet context={{ campaign: campaign.data, me: me.data, connected } satisfies DmContext} />
         </main>
         <Drawer open={chat} onClose={() => setChat(false)} title="Comms" color="amber" fill>

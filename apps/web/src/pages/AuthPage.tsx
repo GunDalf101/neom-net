@@ -40,7 +40,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center p-4">
+    <div className="auth-stage flex min-h-full items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
           <div className="font-display text-3xl font-black tracking-[0.2em] text-cyan glow-text">

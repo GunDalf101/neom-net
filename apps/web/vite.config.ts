@@ -51,8 +51,15 @@ export default defineConfig({
         skipWaiting: true,
         runtimeCaching: [
           {
+            // The 3D cities: a model, its layout and a dozen textures each, fetched when a map opens.
+            urlPattern: /^https?:\/\/[^/]+\/maps\/3d\//,
+            handler: "CacheFirst",
+            options: { cacheName: "neom-cities", expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 } },
+          },
+          {
             // The hologram model and Draco decoder are fetched on demand, then kept for offline use.
-            urlPattern: /\/(models|draco|maps)\//,
+            // Anchored to the site root: an unanchored /maps/ also matched src/components/maps/*.tsx on the dev server and froze those modules.
+            urlPattern: /^https?:\/\/[^/]+\/(models|draco|maps)\//,
             handler: "CacheFirst",
             options: { cacheName: "neom-models", expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 30 } },
           },

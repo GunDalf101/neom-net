@@ -159,13 +159,6 @@ export function HudShell() {
             </button>
           </div>
         </div>
-        <nav className="flex items-center gap-1 overflow-x-auto px-2 pb-1.5 lg:hidden">
-          {tabs.map((t) => (
-            <NavLink key={t.to} to={`${base}/${t.to}`} end={t.end} className={({ isActive }) => clsx("nav-box !px-2.5 !py-1 !text-[0.58rem]", isActive && "active")}>
-              <Icon name={t.icon} size={12} />
-            </NavLink>
-          ))}
-        </nav>
         {view.data.permissions.readOnly && (
           <div className="flex items-center gap-2 border-t border-cyan/20 bg-cyan/5 px-3 py-1 text-[0.68rem] uppercase tracking-[0.16em] text-cyan/80">
             <Icon name="lock" size={12} /> Read-only sheet — the Dungeon Master applies all changes. You can still roll dice{view.data.permissions.canManageInventory ? ", manage your gear" : ""} and keep notes.
@@ -200,7 +193,16 @@ export function HudShell() {
           </div>
         )}
       </header>
-      <main className="flex-1 p-3 lg:min-h-0 lg:overflow-y-auto">
+      {/* Phone and tablet: the sections sit under the thumb. Outside the header, whose blur would trap a fixed bar. */}
+      <nav className="mobile-tabs lg:hidden" aria-label="Sections" data-testid="mobile-tabs">
+        {tabs.map((t) => (
+          <NavLink key={t.to} to={`${base}/${t.to}`} end={t.end} className={({ isActive }) => clsx("mobile-tab", isActive && "active")}>
+            <Icon name={t.icon} size={18} />
+            <span>{t.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+      <main className="flex-1 p-3 pb-24 lg:min-h-0 lg:overflow-y-auto lg:pb-3">
         <Outlet context={ctx} />
       </main>
 

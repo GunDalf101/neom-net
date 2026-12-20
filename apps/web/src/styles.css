@@ -42,14 +42,29 @@ body,
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(25, 227, 255, 0.07), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(255, 45, 85, 0.06), transparent 60%),
+    radial-gradient(1200px 600px at 80% -10%, rgba(25, 227, 255, 0.09), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(255, 45, 85, 0.08), transparent 60%),
+    linear-gradient(rgba(25, 227, 255, 0.022) 1px, transparent 1px) 0 0 / 100% 44px,
+    linear-gradient(90deg, rgba(25, 227, 255, 0.022) 1px, transparent 1px) 0 0 / 44px 100%,
     var(--color-bg-0);
   color: var(--color-text);
   font-family: var(--font-ui);
   font-size: 15px;
   letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
+}
+
+/* The city on the horizon of every screen: Dogtown at night, faded into the page. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: -1;
+  height: min(46vh, 460px);
+  background: url("/art/skyline.jpg") center bottom / cover no-repeat;
+  opacity: 0.34;
+  mask-image: linear-gradient(180deg, transparent 0, #000 70%);
+  pointer-events: none;
 }
 
 ::selection {
@@ -95,6 +110,13 @@ html {
     inset 0 0 24px color-mix(in srgb, var(--panel-accent, var(--color-cyan)) 5%, transparent),
     0 0 0 1px rgba(0, 0, 0, 0.4);
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+@media (min-width: 1024px) {
+  /* Glass on screens with the power for it; phones keep the solid panel. */
+  .hud-panel {
+    background: linear-gradient(180deg, rgba(13, 19, 30, 0.86), rgba(7, 11, 18, 0.93));
+    backdrop-filter: blur(8px);
+  }
 }
 .hud-panel.lit {
   border-color: color-mix(in srgb, var(--panel-accent, var(--color-cyan)) 70%, transparent);
@@ -176,10 +198,10 @@ input.valbox:focus {
   background: rgba(25, 227, 255, 0.14);
 }
 .nav-box.active {
-  background: var(--color-crimson);
+  background: linear-gradient(100deg, var(--color-crimson), color-mix(in srgb, var(--color-crimson) 62%, var(--color-magenta)));
   border-color: var(--color-crimson);
   color: #fff;
-  box-shadow: 0 0 16px rgba(255, 45, 85, 0.55);
+  box-shadow: 0 0 16px rgba(255, 45, 85, 0.55), inset 0 -2px 0 rgba(255, 255, 255, 0.35);
 }
 
 /* Segmented tabs inside a panel */
@@ -413,7 +435,7 @@ input.valbox:focus {
 }
 .hud-input:focus {
   border-color: var(--color-cyan);
-  box-shadow: inset 0 0 0 1px rgba(25, 227, 255, 0.4);
+  box-shadow: inset 0 0 0 1px rgba(25, 227, 255, 0.4), 0 0 14px rgba(25, 227, 255, 0.18);
 }
 .hud-input:disabled {
   opacity: 0.55;
@@ -454,8 +476,9 @@ select.hud-input option {
   cursor: not-allowed;
 }
 .hud-btn-solid {
-  background: var(--btn-color, var(--color-cyan));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--btn-color, var(--color-cyan)) 82%, white), var(--btn-color, var(--color-cyan)));
   color: #04060a;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--btn-color, var(--color-cyan)) 30%, transparent);
 }
 .hud-btn-solid:hover:not(:disabled) {
   background: var(--btn-color, var(--color-cyan));
@@ -571,4 +594,198 @@ select.hud-input option {
 .holo-breathe { animation: holo-breathe 4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .holo-orbit, .holo-breathe { animation: none; }
+}
+
+/* ---------- Phone navigation ----------
+   One bar under the thumb for the sections of PLAYER//HUD (cyan) and DM//CONTROL (crimson). It scrolls sideways
+   when the sections do not fit; the active one is kept in view by the browser's focus scrolling. */
+/* In the components layer, so the shells' lg:hidden / md:hidden still switch it off on wide screens. */
+@layer components {
+.mobile-tabs {
+  --tab-color: var(--color-cyan);
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 40;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(9, 13, 20, 0.9), rgba(4, 6, 10, 0.98));
+  border-top: 1px solid color-mix(in srgb, var(--tab-color) 35%, var(--color-line));
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  scrollbar-width: none;
+}
+.mobile-tabs.danger {
+  --tab-color: var(--color-crimson);
+}
+.mobile-tabs::-webkit-scrollbar {
+  display: none;
+}
+.mobile-tab {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 58px;
+  min-height: 48px;
+  padding: 0.3rem 0.45rem;
+  font-family: var(--font-display);
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+.mobile-tab.active {
+  color: var(--tab-color);
+  background: color-mix(in srgb, var(--tab-color) 10%, transparent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--tab-color) 70%, transparent);
+}
+.mobile-tab.active::before {
+  content: "";
+  position: absolute;
+  inset: 0 18% auto 18%;
+  height: 2px;
+  background: var(--tab-color);
+  box-shadow: 0 0 10px var(--tab-color);
+}
+
+} /* end @layer components */
+
+/* ---------- Sign-in ---------- */
+.auth-stage {
+  background:
+    linear-gradient(180deg, rgba(4, 6, 10, 0.72) 0, rgba(4, 6, 10, 0.35) 45%, rgba(4, 6, 10, 0.9) 100%),
+    url("/art/skyline.jpg") center / cover no-repeat;
+}
+.auth-stage .hud-panel {
+  background: linear-gradient(180deg, rgba(11, 16, 26, 0.84), rgba(6, 9, 15, 0.92));
+  backdrop-filter: blur(12px);
+}
+
+/* ---------- City maps ----------
+   Phone and tablet: city cards, the map, its controls, then the panels, in one column.
+   Desktop over a 3D city: the city fills the page and everything else floats on it as glass. */
+.map-shell,
+.map-main {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  align-items: start;
+}
+.map-frame {
+  --panel-accent: var(--color-line-2);
+  position: relative;
+  padding: 4px;
+}
+.map-view3d {
+  height: clamp(380px, 62dvh, 760px);
+  background: var(--color-bg-0);
+}
+.map-chrome {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.map-mode > button {
+  padding: 0.3rem 0.7rem;
+}
+.map-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.map-card {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  background-color: var(--color-bg-1);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--color-line-2);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.map-card:hover {
+  border-color: var(--color-cyan);
+}
+.map-card.active {
+  border-color: var(--color-crimson);
+  box-shadow: inset 0 0 0 1px var(--color-crimson), inset 0 0 26px rgba(255, 45, 85, 0.28);
+}
+.map-card-name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+.map-card.active .map-card-name {
+  color: #fff;
+  text-shadow: 0 0 12px rgba(255, 45, 85, 0.9);
+}
+.map-card-sub {
+  overflow: hidden;
+  font-size: 0.74rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+.map-card-meta {
+  font-size: 0.62rem;
+  color: var(--color-cyan);
+}
+@media (min-width: 1024px) {
+  .map-shell-flat {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .map-shell-3d,
+  .map-shell-3d .map-main {
+    position: relative;
+  }
+  .map-shell-3d .map-view3d {
+    height: max(560px, calc(100dvh - var(--map-top, 9.5rem)));
+  }
+  .map-shell-3d .map-switch {
+    position: absolute;
+    z-index: 5;
+    top: 14px;
+    left: 14px;
+    width: 250px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map-shell-3d .map-chrome {
+    position: absolute;
+    z-index: 5;
+    right: 368px;
+    bottom: 14px;
+    left: 14px;
+  }
+  .map-shell-3d .map-side {
+    position: absolute;
+    z-index: 5;
+    top: 14px;
+    right: 14px;
+    width: 340px;
+    max-height: calc(100% - 28px);
+    overflow: auto;
+  }
+  .map-shell-3d .map-chrome .hud-panel,
+  .map-shell-3d .map-side .hud-panel {
+    background: linear-gradient(180deg, rgba(11, 16, 26, 0.82), rgba(6, 9, 15, 0.9));
+    backdrop-filter: blur(10px);
+  }
 }
