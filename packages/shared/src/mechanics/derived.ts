@@ -24,6 +24,7 @@ export type EffectSourceKind =
   | "condition"
   | "plan"
   | "tracker"
+  | "feat"
   | "temporary"
   | "ability"
   | "campaign";

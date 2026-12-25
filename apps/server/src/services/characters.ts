@@ -15,6 +15,7 @@ import {
   type AbilityDto,
   type ShardDto,
   type TrackerChangeInput,
+  type FeatDto,
   type TrackerDto,
   type ApplyConditionInput,
   type CharacterSnapshot,
@@ -139,6 +140,10 @@ export function buildSnapshot(full: FullCharacter): CharacterSnapshot {
     for (const m of t.milestones ?? []) {
       if (t.value >= m.at && m.effects?.length) sources.push({ id: `${t.id}:${m.at}`, kind: "tracker", name: `${t.name} ${m.at.toLocaleString()}+${m.label ? ` (${m.label})` : ""}`, active: true, effects: m.effects });
     }
+  }
+  for (const f of (full.feats as unknown as FeatDto[] | null) ?? []) {
+    const effects: PassiveEffect[] = f.hpPerLevel ? [...f.effects, { kind: "modifier", target: "maxHp", value: Math.min(100, f.hpPerLevel * full.level), op: "add" }] : f.effects;
+    if (effects.length) sources.push({ id: `feat:${f.id}`, kind: "feat", name: f.name, active: true, effects });
   }
   // Subscriptions (connectivity, diet…) are passive sources while held; the month-end billing drops the unpaid ones.
   for (const sub of full.plans) {
@@ -361,8 +366,11 @@ const SHEET_LABELS: Record<string, string> = {
   background: "background", biography: "biography", portraitUrl: "portrait", level: "level", xp: "XP", hpMaxBase: "base max HP", hpCurrent: "current HP",
   baseSpeed: "base speed", hitDieSize: "hit die", inspiration: "inspiration", credits: "credits", progressionPoints: "points",
   acBase: "base AC", acBonus: "AC adjustment", cyberpsychosis: "cyberpsychosis points", adjustments: "adjustment", abilityIds: "granted abilities", salary: "salary", savings: "savings",
-  isNetrunner: "netrunner status", shardSlots: "RAM slots", ramUsed: "RAM used", shardIds: "known shards", trackers: "trackers",
+  isNetrunner: "netrunner status", shardSlots: "RAM slots", ramUsed: "RAM used", shardIds: "known shards", trackers: "trackers", feats: "feats",
 };
+
+/** JSON with sorted keys: jsonb does not keep the order an object was written in. */
+const canonical = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 
 /** Field-level before/after list for the change log. Nested sheet maps (attributes, skills…) diff per key. */
 function diffSheet(before: Prisma.CharacterGetPayload<Record<string, never>>, data: Prisma.CharacterUpdateInput): SheetChange[] {
@@ -376,6 +384,11 @@ function diffSheet(before: Prisma.CharacterGetPayload<Record<string, never>>, da
       for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
         if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) out.push({ field: `${k}.${key}`, from: a[key] ?? null, to: b[key] ?? null });
       }
+      continue;
+    }
+    if (k === "feats") {
+      const names = (list: unknown) => (list as FeatDto[] | null ?? []).map((f) => f.name).join(", ") || null;
+      if (canonical(prev[k]) !== canonical(v)) out.push({ field: k, from: names(prev[k]), to: names(v) });
       continue;
     }
     if (JSON.stringify(prev[k]) !== JSON.stringify(v)) out.push({ field: k, from: k === "portraitUrl" ? (prev[k] ? "(image)" : null) : prev[k] ?? null, to: k === "portraitUrl" ? (v ? "(image)" : null) : (v as unknown) ?? null });
@@ -443,6 +456,21 @@ export async function updateCharacter(characterId: string, userId: string, input
   }
   if (input.trackers) {
     data.trackers = input.trackers.map((t) => ({ ...t, id: t.id ?? randomBytes(6).toString("hex"), value: t.max !== null ? Math.min(t.value, t.max) : t.value, milestones: [...t.milestones].sort((a, b) => a.at - b.at) })) as unknown as Prisma.InputJsonValue;
+  }
+  if (input.feats) {
+    const held = new Map(((character.feats as unknown as FeatDto[] | null) ?? []).map((f) => [f.id, f]));
+    const feats: FeatDto[] = input.feats.map((f) => ({ ...f, id: f.id && held.has(f.id) ? f.id : randomBytes(6).toString("hex") }));
+    if (new Set(feats.map((f) => f.id)).size !== feats.length) throw badRequest("The same feat is listed twice");
+    // Bonuses change the sheet's numbers, so they follow the attribute lock: without it only the text is editable.
+    if (!isDm && !settings.playersEditAttributes) {
+      const bonus = (f?: FeatDto) => canonical([f?.hpPerLevel ?? 0, f?.effects ?? []]);
+      const kept = new Map(feats.map((f) => [f.id, f]));
+      const touched = feats.some((f) => bonus(f) !== bonus(held.get(f.id))) || [...held.values()].some((f) => !kept.has(f.id) && bonus(f) !== bonus());
+      if (touched) throw forbidden("The DM sets what a feat does to the numbers in this campaign");
+    }
+    const abilityIds = [...new Set(feats.flatMap((f) => f.effects.flatMap((e) => (e.kind === "grantAbility" ? [e.abilityId] : []))))];
+    if (abilityIds.length && (await prisma.abilityDefinition.count({ where: { id: { in: abilityIds }, campaignId: character.campaignId } })) !== abilityIds.length) throw badRequest("One of those abilities does not belong to this campaign");
+    data.feats = feats as unknown as Prisma.InputJsonValue;
   }
   // Slots: drop zero entries; RAM spent can never exceed the pool the slots convert to.
   const clean = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).filter(([, n]) => n > 0));
@@ -891,6 +919,8 @@ export async function importCharacter(characterId: string, userId: string, paylo
     hpMaxBase: pick("hpMaxBase"),
     baseSpeed: pick("baseSpeed"),
     hitDieSize: pick("hitDieSize"),
+    // Granted abilities belong to the campaign the file came from.
+    feats: Array.isArray(payload.feats) ? (payload.feats as FeatDto[]).map((f) => ({ ...f, id: undefined, effects: Array.isArray(f?.effects) ? f.effects.filter((e) => e?.kind !== "grantAbility") : [] })) : undefined,
     // Files written before inspiration became a counter carry a boolean.
     inspiration: typeof payload.inspiration === "boolean" ? (payload.inspiration ? 1 : 0) : pick("inspiration"),
   };

@@ -4,6 +4,7 @@ import { CombatPanel } from "@/components/hud/CombatPanel";
 import { CrewPanel } from "@/components/hud/CrewPanel";
 import { CyberwareDisplay } from "@/components/hud/CyberwareDisplay";
 import { DicePanel, RollHistory } from "@/components/hud/DicePanel";
+import { FeatsPanel } from "@/components/hud/FeatsPanel";
 import { IdentityCard } from "@/components/hud/IdentityCard";
 import { SheetPanel } from "@/components/hud/SheetPanel";
 import { SkillCheckBar } from "@/components/hud/SkillCheckBar";
@@ -34,6 +35,7 @@ export function CharacterPage() {
           <IdentityCard view={view} />
           <SheetPanel view={view} />
           <SkillCheckBar view={view} />
+          <FeatsPanel view={view} />
           <AbilitiesPanel view={view} />
           <CrewPanel campaignId={campaign.id} characterId={view.character.id} />
         </div>

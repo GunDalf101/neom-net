@@ -155,6 +155,20 @@ export const TrackerSchema = z.object({
 export const TrackerChangeSchema = z
   .object({ delta: z.number().int().min(-1_000_000_000).max(1_000_000_000).optional(), value: z.number().int().min(0).max(1_000_000_000).optional(), reason: z.string().max(200).default("") })
   .refine((v) => v.delta !== undefined || v.value !== undefined, { message: "delta or value is required" });
+/**
+ * A feat on one sheet. The text is the owner's to write; what changes numbers (`effects`, `hpPerLevel`) needs the
+ * same right as editing attributes. `hpPerLevel` is max HP times the character's level (Tough).
+ */
+export const FeatSchema = z.object({
+  id: z.string().min(1).max(40).optional(),
+  name: z.string().trim().min(1).max(60),
+  icon: z.string().max(40).default("award"),
+  /** Level it was taken at, for the record. */
+  level: z.number().int().min(1).max(20).nullable().default(null),
+  description: z.string().trim().max(1500).default(""),
+  hpPerLevel: z.number().int().min(0).max(10).default(0),
+  effects: PassiveEffectListSchema.default([]),
+});
 /** Slots per RAM level: {"1": 4, "2": 2}. */
 export const ShardSlotsSchema = z.record(z.string().regex(/^[1-5]$/), z.number().int().min(0).max(20));
 export const UpdateCharacterSchema = CharacterIdentitySchema.partial().extend({
@@ -188,6 +202,8 @@ export const UpdateCharacterSchema = CharacterIdentitySchema.partial().extend({
   shardIds: z.array(z.string().min(1)).max(300).optional(),
   /** DM only: the custom trackers on this sheet (replaces the whole list; ids are kept, new ones are assigned). */
   trackers: z.array(TrackerSchema).max(12).optional(),
+  /** Feats on this sheet (replaces the whole list; ids are kept, new ones are assigned). */
+  feats: z.array(FeatSchema).max(30).optional(),
   /** DM only: set the savings account outright (players move money with the savings transfer). */
   savings: z.number().int().min(0).max(100_000_000).optional(),
   credits: z.number().int().min(0).max(100_000_000).optional(),
@@ -675,6 +691,7 @@ export type MapPartyInput = z.infer<typeof MapPartySchema>;
 export type MapPingInput = z.infer<typeof MapPingSchema>;
 export type MapNoteInput = z.infer<typeof MapNoteSchema>;
 export type TrackerInput = z.infer<typeof TrackerSchema>;
+export type FeatInput = z.infer<typeof FeatSchema>;
 export type TrackerChangeInput = z.infer<typeof TrackerChangeSchema>;
 export type ShardCastInput = z.infer<typeof ShardCastSchema>;
 export type ShopBuyInput = z.infer<typeof ShopBuySchema>;

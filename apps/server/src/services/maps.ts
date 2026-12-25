@@ -1,6 +1,6 @@
 import type { CampaignMapDto, MapInput, MapLocationDto, MapLocationInput, MapLocationKind, MapNoteInput, MapPartyInput, MapPingInput, MapTerritoryColor, MapTerritoryDto, MapTerritoryInput } from "@neom/shared";
 import type { Prisma } from "@prisma/client";
-import { DEFAULT_MAPS, MAP_SEED_VERSION, RETIRED_TERRITORY_PINS } from "../catalog/maps.js";
+import { carryOver, DEFAULT_MAPS, MAP_SEED_VERSION, PREVIOUS_WCA, RETIRED_TERRITORY_PINS, type DefaultMap } from "../catalog/maps.js";
 import { prisma } from "../db.js";
 import { notFound, ruleViolation } from "../errors.js";
 import { emitToCampaign } from "../realtime/io.js";
@@ -49,7 +49,7 @@ const toMapDto = (m: MapRow, isDm: boolean): CampaignMapDto => ({
 
 /**
  * Built-in maps a campaign does not have yet are created with their locations, and maps from an earlier release
- * are brought up to date once (territories, travel links). (campaignId, slug) is unique and the version bump is
+ * are brought up to date once (territories, travel links, new artwork). (campaignId, slug) is unique and the version bump is
  * conditional, so two readers arriving together cannot double anything; what the DM edited is never rewritten.
  */
 async function ensureDefaultMaps(campaignId: string) {
@@ -83,9 +83,14 @@ async function ensureDefaultMaps(campaignId: string) {
   for (const m of maps) {
     const d = DEFAULT_MAPS.find((x) => x.slug === m.slug);
     if (!d || m.seedVersion >= MAP_SEED_VERSION) continue;
-    // Whoever bumps the version does the upgrade.
-    const claimed = await prisma.campaignMap.updateMany({ where: { id: m.id, seedVersion: m.seedVersion }, data: { seedVersion: MAP_SEED_VERSION } });
-    if (claimed.count === 0) continue;
+    // Whoever bumps the version does the upgrade. New artwork moves in the same transaction: a map is never left with
+    // the new picture and the old positions.
+    const claimed = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.campaignMap.updateMany({ where: { id: m.id, seedVersion: m.seedVersion }, data: { seedVersion: MAP_SEED_VERSION } });
+      if (count > 0 && d.slug === PREVIOUS_WCA.slug) await moveToNewArtwork(tx, m.id, d);
+      return count > 0;
+    });
+    if (!claimed) continue;
     if (d.territories.length > 0 && (await prisma.mapTerritory.count({ where: { mapId: m.id } })) === 0) {
       await prisma.mapTerritory.createMany({ data: d.territories.map((t) => ({ mapId: m.id, name: t.name, color: t.color, controlPercent: t.controlPercent, summary: t.summary, points: t.px.map(([x, y]) => [round((x / d.width) * 100), round((y / d.height) * 100)]) })) });
       // The zone pins of the first release say the same thing: drop the ones nobody rewrote or linked.
@@ -96,6 +101,40 @@ async function ensureDefaultMaps(campaignId: string) {
       if (target) await prisma.mapLocation.updateMany({ where: { mapId: m.id, name: l.name, linkMapId: null }, data: { linkMapId: target } });
     }
   }
+}
+
+/** Moves a WCA map from the previous artwork to the current one: pins, zones, the crew, and the places that are new. */
+async function moveToNewArtwork(tx: Prisma.TransactionClient, mapId: string, d: DefaultMap) {
+  const map = await tx.campaignMap.findUniqueOrThrow({ where: { id: mapId }, include: { locations: true, territories: true } });
+  if (map.imageUrl !== PREVIOUS_WCA.imageUrl) return;
+  const pct = ([x, y]: [number, number], w: number, h: number): [number, number] => [round((x / w) * 100), round((y / h) * 100)];
+  const carried = (x: number, y: number): [number, number] => {
+    const [a, b] = carryOver(x, y);
+    return [round(a), round(b)];
+  };
+  for (const l of map.locations) {
+    const was = PREVIOUS_WCA.locations[l.name];
+    const name = PREVIOUS_WCA.renamed[l.name] ?? l.name;
+    const now = d.locations.find((q) => q.name === name);
+    const [ox, oy] = was ? pct(was, PREVIOUS_WCA.width, PREVIOUS_WCA.height) : [-1, -1];
+    const untouched = now && Math.abs(l.x - ox) < 0.02 && Math.abs(l.y - oy) < 0.02;
+    const [x, y] = untouched ? pct(now.px, d.width, d.height) : carried(l.x, l.y);
+    await tx.mapLocation.update({ where: { id: l.id }, data: { name, x, y } });
+  }
+  for (const t of map.territories) {
+    const points = (Array.isArray(t.points) ? t.points : []) as [number, number][];
+    const was = PREVIOUS_WCA.territories[t.name]?.map((p) => pct(p, PREVIOUS_WCA.width, PREVIOUS_WCA.height));
+    const now = d.territories.find((q) => q.name === t.name);
+    const untouched = was && now && JSON.stringify(was) === JSON.stringify(points);
+    await tx.mapTerritory.update({ where: { id: t.id }, data: { points: untouched ? now.px.map((p) => pct(p, d.width, d.height)) : points.map(([x, y]) => carried(x, y)) } });
+  }
+  const added = d.locations.filter((l) => !PREVIOUS_WCA.locations[l.name] && !Object.values(PREVIOUS_WCA.renamed).includes(l.name) && !map.locations.some((q) => q.name === l.name));
+  for (const l of added) {
+    const [x, y] = pct(l.px, d.width, d.height);
+    await tx.mapLocation.create({ data: { mapId, name: l.name, kind: l.kind, x, y, summary: l.summary ?? "", controlledBy: l.controlledBy ?? "", description: l.description ?? "" } });
+  }
+  const party = map.partyX !== null && map.partyY !== null ? carried(map.partyX, map.partyY) : null;
+  await tx.campaignMap.update({ where: { id: mapId }, data: { imageUrl: d.imageUrl, width: d.width, height: d.height, ...(party ? { partyX: party[0], partyY: party[1] } : {}) } });
 }
 
 /** The DM sees every map, pin and zone; players see the published ones. Private notes are the viewer's own. */

@@ -116,6 +116,8 @@ export interface CharacterCore {
   shardIds: string[];
   /** Custom counters on this sheet (followers, ki…), defined by the DM. */
   trackers: TrackerDto[];
+  /** Feats the character took; their effects are always on. */
+  feats: FeatDto[];
   /** Tax district chosen while homeless (owner or DM sets it). A housing plan overrides it; null means Dogtown. */
   taxDistrict: District | null;
   version: number;
@@ -169,6 +171,16 @@ export interface PlanDefinitionDto {
   effects: PassiveEffect[];
   visibleToPlayers: boolean;
   sortOrder: number;
+}
+
+export interface FeatDto {
+  id: string;
+  name: string;
+  icon: string;
+  level: number | null;
+  description: string;
+  hpPerLevel: number;
+  effects: PassiveEffect[];
 }
 
 export interface TrackerDto {

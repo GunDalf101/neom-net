@@ -4,6 +4,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { ApiError, errorMessage } from "@/api/client";
 import { useCampaigns, useCharacters, useImportCharacter, useMe, useSharedSheet } from "@/api/hooks";
 import { Badge, Button, Field, Icon, Panel, Select, Spinner } from "@/components/ui";
+import { FeatRow } from "@/components/hud/FeatsPanel";
 import { Portrait } from "@/components/hud/Portrait";
 import { StatBreakdown } from "@/components/StatBreakdown";
 import { fmtMod } from "@/lib/format";
@@ -99,6 +100,16 @@ export function SharedSheetPage() {
             ))}
           </div>
         </Panel>
+        {/* Sheets exported before feats existed have no list. */}
+        {(c.feats ?? []).length > 0 && (
+          <Panel title="Feats" icon="award">
+            <ul className="space-y-1.5">
+              {c.feats.map((f) => (
+                <FeatRow key={f.id} feat={f} />
+              ))}
+            </ul>
+          </Panel>
+        )}
         <Panel title="Gear" icon="package">
           {c.items.length === 0 ? (
             <div className="text-sm text-muted">No gear.</div>

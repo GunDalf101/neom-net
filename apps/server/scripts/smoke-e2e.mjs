@@ -384,14 +384,38 @@ console.log("    Trackers: custom counters on a sheet (followers), milestones, r
   view = await dm.call("PATCH", `/api/characters/${charId}`, { trackers: [] });
   check(view.character.trackers.length === 0 && view.derived.skills.persuasion.value === tr_persBefore, "Removing the trackers removes the milestone bonus");
 }
+console.log("    Feats: owner writes them, bonuses follow the attribute lock");
+{
+  const ft_before = await dm.call("PATCH", `/api/characters/${charId}`, { feats: [] });
+  const ft_lvl = ft_before.character.level;
+  view = await player.call("PATCH", `/api/characters/${charId}`, { feats: [
+    { name: "Alert", level: 4, description: "First to notice (E2E)", effects: [{ kind: "modifier", target: "initiative", value: 5, op: "add" }] },
+    { name: "Tough", hpPerLevel: 2 },
+  ] });
+  check(view.character.feats.length === 2 && view.character.feats.every((f) => f.id) && view.derived.initiative.value === ft_before.derived.initiative.value + 5 && view.derived.initiative.breakdown.some((b) => /Alert/.test(b.label)), "A player adds feats; Alert gives +5 initiative and is named in the breakdown");
+  check(view.derived.maxHp.value === ft_before.derived.maxHp.value + 2 * ft_lvl, `Tough adds 2 max HP per level (${ft_before.derived.maxHp.value} → ${view.derived.maxHp.value} at level ${ft_lvl})`);
+  const ft_file = await player.call("GET", `/api/characters/${charId}/export`);
+  check(ft_file.character.feats?.length === 2, "Exported sheets carry the feats");
+  const ft_settings = (await dm.call("GET", `/api/campaigns/${cid}`)).settings;
+  await dm.call("PATCH", `/api/campaigns/${cid}`, { settings: { playersEditAttributes: false } });
+  const [ft_alert, ft_tough] = view.character.feats;
+  view = await player.call("PATCH", `/api/characters/${charId}`, { feats: [{ ...ft_alert, description: "Rewritten (E2E)" }, ft_tough, { name: "Lucky", description: "Three luck points" }] });
+  check(view.character.feats.length === 3 && view.character.feats[0].id === ft_alert.id && view.character.feats[0].description === "Rewritten (E2E)", "With attributes locked the owner still rewrites a feat and adds one without bonuses");
+  check((await status(() => player.call("PATCH", `/api/characters/${charId}`, { feats: [{ ...ft_alert, effects: [{ kind: "modifier", target: "ac", value: 9, op: "add" }] }, ft_tough] }))) === 403, "…but cannot change what a feat adds (403)");
+  check((await status(() => player.call("PATCH", `/api/characters/${charId}`, { feats: [ft_alert] }))) === 403, "…nor drop a feat that carries a bonus (403)");
+  await dm.call("PATCH", `/api/campaigns/${cid}`, { settings: { playersEditAttributes: ft_settings.playersEditAttributes } });
+  view = await dm.call("PATCH", `/api/characters/${charId}`, { feats: [] });
+  check(view.character.feats.length === 0 && view.derived.maxHp.value === ft_before.derived.maxHp.value && view.derived.initiative.value === ft_before.derived.initiative.value, "Removing the feats takes their bonuses back");
+}
 console.log("    City maps: built-in maps, clickable locations, DM edits, players read");
 {
   const mp_all = await dm.call("GET", `/api/campaigns/${cid}/maps`);
   const mp_wca = mp_all.find((m) => m.slug === "neon-city-wca");
   const mp_dog = mp_all.find((m) => m.slug === "dogtown");
   const mp_hub = mp_wca?.locations.find((l) => l.name === "WCA Central Hub");
-  check(mp_all.length === 2 && mp_wca.imageUrl === "/maps/neon-city-wca.jpg" && mp_wca.locations.length >= 34 && mp_dog.locations.length >= 17, `Both maps exist with their locations (WCA ${mp_wca?.locations.length}, Dogtown ${mp_dog?.locations.length})`);
-  check(mp_hub && Math.abs(mp_hub.x - 47.85) < 0.1 && Math.abs(mp_hub.y - 46.88) < 0.1 && mp_hub.kind === "landmark" && mp_dog.locations.some((l) => l.name === "Iron Jaw Pub" && l.summary === "Gathering hub"), "Locations carry a position in percent, a kind and the legend text");
+  check(mp_all.length === 2 && mp_wca.imageUrl === "/maps/neon-city-wca-v2.webp" && mp_wca.width === 1671 && mp_wca.locations.length >= 36 && mp_dog.locations.length >= 17, `Both maps exist with their locations (WCA ${mp_wca?.locations.length}, Dogtown ${mp_dog?.locations.length})`);
+  check(mp_hub && Math.abs(mp_hub.x - 49.91) < 0.1 && Math.abs(mp_hub.y - 47.29) < 0.1 && mp_hub.kind === "landmark" && mp_dog.locations.some((l) => l.name === "Iron Jaw Pub" && l.summary === "Gathering hub"), "Locations carry a position in percent, a kind and the legend text");
+  check(["Aethel 1001 Nights", "Lazarus", "Recycling"].every((n) => mp_wca.locations.filter((l) => l.name === n).length === 1) && !mp_wca.locations.some((l) => l.name === "Waste Recycling"), "The new WCA artwork brings Aethel 1001 Nights and Lazarus");
   check((await dm.call("GET", `/api/campaigns/${cid}/maps`)).length === 2, "Reading again does not duplicate the built-in maps");
   check((await status(() => player.call("POST", `/api/campaigns/${cid}/maps/${mp_dog.id}/locations`, { name: "Nope", x: 5, y: 5 }))) === 403, "Players cannot add locations (403)");
   check((await status(() => player.call("PUT", `/api/campaigns/${cid}/maps/${mp_dog.id}`, { name: "Mine" }))) === 403, "Players cannot edit a map (403)");

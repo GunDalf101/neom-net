@@ -179,6 +179,8 @@ model Character {
   shardIds         Json    @default("[]")
   /// Custom counters the DM attaches to this sheet (followers, ki, favours…) with optional milestone effects.
   trackers         Json    @default("[]")
+  /// Feats: [{id, name, icon, level, description, hpPerLevel, effects}]. Effects count while the feat is on the sheet.
+  feats            Json    @default("[]")
   /// Tax district the player chose while they have no housing plan (dogtown | wca | nfc). Housing overrides it; null = Dogtown.
   taxDistrict      String?
   /// Flat DM adjustments keyed by stat target (`skill.athletics`: 2). Shown as a "DM adjustment" breakdown line.

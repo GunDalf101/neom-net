@@ -8,3 +8,4 @@ export * from "./rules/engine.js";
 export * from "./rules/requirements.js";
 export * from "./schemas/api.js";
 export * from "./types/dto.js";
+export * from "./feats.js";

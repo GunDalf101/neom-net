@@ -8,38 +8,46 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { createCityLook } from "./cityLook";
 
 /**
- * The 3D city behind a map. Each model was built on the map artwork through one fixed "map camera", so a
+ * The 3D city behind a map. Each model was built on its map artwork through one fixed "map camera", so a
  * position stored as a percentage of the image (pins, zones, the crew) is a point on the model's ground:
- * `pctToWorld` and `worldToPct` are that camera. Models live in /maps/3d/<name>.glb (Draco) with
- * <name>.json (roads, smoke sources, start camera) and a folder of textures; see apps/web/public/maps/3d/README.md.
+ * `mapCamera` is that camera. Models live in /maps/3d/<name>.glb (Draco) with <name>.json (map camera, roads,
+ * smoke sources, start camera) and a folder of textures; see apps/web/public/maps/3d/README.md.
  */
-export const CITY_MODELS: Record<string, string> = { dogtown: "dogtown", "neon-city-wca": "wca" };
+export const CITY_MODELS: Record<string, string> = { dogtown: "dogtown", "neon-city-wca": "wca-v2" };
 
-const PITCH = (42 * Math.PI) / 180;
-const FPX = 1900;
-const IW = 1536;
-const IH = 1024;
-const DIST = 190;
-const CY = -DIST * Math.cos(PITCH);
-const CZ = DIST * Math.sin(PITCH);
-const FY = Math.cos(PITCH);
-const FZ = -Math.sin(PITCH);
-const UY = Math.sin(PITCH);
-const UZ = Math.cos(PITCH);
-
-/** Map percentage → point in the scene, `lift` units above the ground. */
-export function pctToWorld(xp: number, yp: number, lift = 0, out = new THREE.Vector3()) {
-  const up = IH / 2 - (yp / 100) * IH;
-  const t = -CZ / (FZ * FPX + UZ * up);
-  return out.set(((xp / 100) * IW - IW / 2) * t, lift, -(CY + (FY * FPX + UY * up) * t));
+/** The camera an artwork was traced through: image size and focal length in pixels, pitch in degrees, distance in units. */
+interface MapView {
+  w: number;
+  h: number;
+  f: number;
+  pitch: number;
+  dist: number;
 }
-/** Ground point in the scene → map percentage. */
-export function worldToPct(x: number, z: number) {
-  const ry = -z - CY;
-  const depth = ry * FY - CZ * FZ;
-  return { x: ((IW / 2 + (FPX * x) / depth) / IW) * 100, y: ((IH / 2 - (FPX * (ry * UY - CZ * UZ)) / depth) / IH) * 100 };
+/** Layouts without a `map` entry (Dogtown) were traced through this one. */
+const FIRST_VIEW: MapView = { w: 1536, h: 1024, f: 1900, pitch: 42, dist: 190 };
+
+function mapCamera({ w, h, f, pitch, dist }: MapView) {
+  const cos = Math.cos((pitch * Math.PI) / 180);
+  const sin = Math.sin((pitch * Math.PI) / 180);
+  const cy = -dist * cos;
+  const cz = dist * sin;
+  return {
+    /** Map percentage → point in the scene, `lift` units above the ground. */
+    pctToWorld(xp: number, yp: number, lift = 0, out = new THREE.Vector3()) {
+      const up = h / 2 - (yp / 100) * h;
+      const t = -cz / (cos * up - sin * f);
+      return out.set(((xp / 100) * w - w / 2) * t, lift, -(cy + (cos * f + sin * up) * t));
+    },
+    /** Ground point in the scene → map percentage. */
+    worldToPct(x: number, z: number) {
+      const ry = -z - cy;
+      const depth = ry * cos + cz * sin;
+      return { x: ((w / 2 + (f * x) / depth) / w) * 100, y: ((h / 2 - (f * (ry * sin - cz * cos)) / depth) / h) * 100 };
+    },
+  };
 }
 
 export interface CityZone {
@@ -75,6 +83,13 @@ interface Layout {
   bridge?: [number, number][];
   bridges?: { w: number; p: [number, number, number][] }[];
   carScale?: number;
+  /** 2: merged geometry drawn by `createCityLook`. */
+  style?: number;
+  map?: MapView;
+  /** Outline of the sea, for the water. */
+  sea?: [number, number][];
+  /** Coloured haze over a quarter: x, y, radius, colour index. */
+  mist?: [number, number, number, number][];
 }
 interface Api {
   zones: (z: CityZone[]) => void;
@@ -170,7 +185,10 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
       if (dead) return;
 
       const renderer = keep(new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }));
-      renderer.toneMapping = THREE.NoToneMapping;
+      const { pctToWorld, worldToPct } = mapCamera(layout.map ?? FIRST_VIEW);
+      const modern = layout.style === 2;
+      renderer.toneMapping = modern ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+      renderer.toneMappingExposure = 1.25;
       renderer.shadowMap.enabled = !phone;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       const canvas = renderer.domElement;
@@ -181,13 +199,15 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
       el.appendChild(canvas);
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x100c18);
-      scene.fog = new THREE.Fog(0x100c18, 190, 430);
+      if (!modern) {
+        scene.background = new THREE.Color(0x100c18);
+        scene.fog = new THREE.Fog(0x100c18, 190, 430);
+      }
       const cam = new THREE.PerspectiveCamera(layout.fov, 1, 0.5, 900);
       const ctl = keep(new OrbitControls(cam, canvas));
       Object.assign(ctl, { enableDamping: !still, dampingFactor: 0.08, minDistance: 6, maxDistance: 330, maxPolarAngle: 1.5, screenSpacePanning: false });
-      const hemi = new THREE.HemisphereLight(0x8ea0d0, 0x3a3230, 1.45);
-      const moon = new THREE.DirectionalLight(0xb4c6ff, 1.7);
+      const hemi = modern ? new THREE.HemisphereLight(0x5f78c4, 0x2a1c2c, 0.42) : new THREE.HemisphereLight(0x8ea0d0, 0x3a3230, 1.45);
+      const moon = new THREE.DirectionalLight(0xb4c6ff, modern ? 0.8 : 1.7);
       moon.position.set(-70, 110, 55);
       moon.castShadow = !phone;
       moon.shadow.mapSize.set(4096, 4096);
@@ -199,7 +219,7 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
       const loaderT = new THREE.TextureLoader();
       const aniso = renderer.capabilities.getMaxAnisotropy();
       const tex = (name: string) => {
-        const t = keep(loaderT.load(`${base}/${name}.jpg`));
+        const t = keep(loaderT.load(`${base}/${name}.${modern ? "webp" : "jpg"}`));
         t.colorSpace = THREE.SRGBColorSpace;
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.flipY = false;
@@ -209,9 +229,12 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
       const made = new Map<string, THREE.MeshStandardMaterial>();
       const blink: THREE.MeshStandardMaterial[] = [];
       const shiny: THREE.MeshStandardMaterial[] = [];
+      const look = modern ? createCityLook({ tex, keep, mirror: !phone, mist: layout.mist ?? [] }) : null;
+      look?.dress(gltf.scene);
+      look?.surround(scene, layout.sea ?? []);
       gltf.scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
+        if (!mesh.isMesh || look) return;
         mesh.castShadow = mesh.receiveShadow = true;
         const src = mesh.material as THREE.MeshStandardMaterial;
         const glow = Boolean(mesh.geometry.attributes._glow);
@@ -269,25 +292,39 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
       const smokeG = new THREE.Group();
       const lifeG = new THREE.Group();
       scene.add(smokeG, lifeG);
-      const puffs: { s: THREE.Sprite; b: THREE.Vector3; t: number; d: number; z: number; a: number }[] = [];
-      for (const e of layout.emit) {
-        const kind = e[3];
+      const puffs = layout.emit.flatMap(([x, y, z, kind]) => {
         const n = phone || scale < 1 ? 5 : kind === "steam" ? 4 : 12;
-        for (let i = 0; i < n; i++) {
-          const s = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: puff, color: kind === "toxic" ? 0xb040e0 : 0x77706c, transparent: true, depthWrite: false })));
-          smokeG.add(s);
-          puffs.push({ s, b: v3([e[0], e[1], e[2]]), t: i / n, d: ((i * 7) % 12) / 12 - 0.5, z: (kind === "steam" ? 0.32 : 1) * (scale < 1 ? 0.55 : 1), a: kind === "toxic" ? 0.85 : kind === "steam" ? 0.35 : 0.7 });
-        }
+        const size = (kind === "steam" ? 0.32 : 1) * (scale < 1 ? 0.55 : 1);
+        return Array.from({ length: n }, (_, i) => ({ at: v3([x, y, z]), life: [i / n, ((i * 7) % 12) / 12 - 0.5, size, kind === "toxic" ? 0.85 : kind === "steam" ? 0.35 : 0.7], toxic: kind === "toxic" ? 1 : 0 }));
+      });
+      const smokeT = { value: 0 };
+      if (puffs.length) {
+        const g = keep(new THREE.InstancedBufferGeometry());
+        const quad = new THREE.PlaneGeometry(1, 1);
+        g.index = quad.index;
+        g.setAttribute("position", quad.getAttribute("position"));
+        g.setAttribute("uv", quad.getAttribute("uv"));
+        g.setAttribute("at", new THREE.InstancedBufferAttribute(new Float32Array(puffs.flatMap((p) => [p.at.x, p.at.y, p.at.z])), 3));
+        g.setAttribute("life", new THREE.InstancedBufferAttribute(new Float32Array(puffs.flatMap((p) => p.life)), 4));
+        g.setAttribute("toxic", new THREE.InstancedBufferAttribute(new Float32Array(puffs.map((p) => p.toxic)), 1));
+        g.instanceCount = puffs.length;
+        const m = new THREE.Mesh(
+          g,
+          keep(
+            new THREE.ShaderMaterial({
+              transparent: true,
+              depthWrite: false,
+              uniforms: { t: smokeT, map: { value: puff }, a: { value: new THREE.Color(modern ? 0x4a4148 : 0x77706c) }, b: { value: new THREE.Color(0xb040e0) }, fog: { value: modern ? 0 : 1 }, fogC: { value: new THREE.Color(0x100c18) } },
+              vertexShader:
+                "attribute vec3 at;attribute vec4 life;attribute float toxic;uniform float t;varying vec2 u;varying float o,d,x;void main(){u=uv;x=toxic;float k=fract(life.x+t*.075);vec3 p=at+vec3(k*k*5.*life.z+life.y*k*2.,k*11.*life.z,-k*1.2+life.y*k);o=life.w*min(1.,k*7.)*pow(1.-k,1.2);vec4 v=viewMatrix*vec4(p,1.);v.xy+=position.xy*(1.6+k*6.5)*life.z;d=-v.z;gl_Position=projectionMatrix*v;}",
+              fragmentShader:
+                "uniform sampler2D map;uniform vec3 a,b,fogC;uniform float fog;varying vec2 u;varying float o,d,x;void main(){vec4 c=texture2D(map,u);gl_FragColor=vec4(mix(mix(a,b,x)*c.rgb,fogC,fog*smoothstep(190.,430.,d)),c.a*o);}",
+            }),
+          ),
+        );
+        m.frustumCulled = false;
+        smokeG.add(m);
       }
-      const drift = (dt: number) => {
-        for (const p of puffs) {
-          p.t = (p.t + dt * 0.075) % 1;
-          p.s.position.set(p.b.x + p.t * p.t * 5 * p.z + p.d * p.t * 2, p.b.y + p.t * 11 * p.z, p.b.z - p.t * 1.2 + p.d * p.t);
-          p.s.scale.setScalar((1.6 + p.t * 6.5) * p.z);
-          p.s.material.opacity = p.a * Math.min(1, p.t * 7) * (1 - p.t) ** 1.2;
-        }
-      };
-      drift(0);
 
       // Life: headlights on the roads, people along them (street-scale cities only), drones overhead.
       let seed = 7;
@@ -341,15 +378,12 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
       const face = inst(box(0.13, 0.15, 0.13, 0, 0.78, 0), new THREE.MeshStandardMaterial({ color: 0x6b4630 }), NW);
       const folk = Array.from({ length: NW }, (_, i) => ({ r: streets[i % streets.length]!, s: rnd() * 200, v: 0.35 + rnd() * 0.5, d: rnd() < 0.5 ? 1 : -1, o: 0.35 + rnd() * 0.5, sd: rnd() < 0.5 ? 1 : -1, f: rnd() * 6 }));
       folk.forEach((_, i) => coat.setColorAt(i, tint.setHSL(rnd(), 0.45, 0.1 + rnd() * 0.22)));
-      const droneGeo = box(0.9, 0.16, 0.9, 0, 0, 0);
-      const lampGeo = box(0.22, 0.16, 0.22, 0, -0.14, 0);
-      const droneMat = keep(new THREE.MeshStandardMaterial({ color: 0x15161c }));
-      const drones = Array.from({ length: 9 }, (_, i) => {
-        const g = new THREE.Group();
-        const l = new THREE.Mesh(lampGeo, keep(new THREE.MeshBasicMaterial({ color: i % 3 ? new THREE.Color(0.2, 2.2, 2.6) : new THREE.Color(3, 0.2, 0.15) })));
-        g.add(new THREE.Mesh(droneGeo, droneMat), l);
-        lifeG.add(g);
-        return { g, l, r: 12 + rnd() * 34, h: 17 + rnd() * 13, w: (0.05 + rnd() * 0.09) * (i & 1 ? 1 : -1), a: rnd() * 6, cx: (rnd() - 0.5) * 26, cz: (rnd() - 0.5) * 26 };
+      const ND = 9;
+      const hull = inst(box(0.9, 0.16, 0.9, 0, 0, 0), new THREE.MeshStandardMaterial({ color: 0x15161c }), ND);
+      const eye = inst(box(0.22, 0.16, 0.22, 0, -0.14, 0), new THREE.MeshBasicMaterial(), ND);
+      const drones = Array.from({ length: ND }, (_, i) => {
+        eye.setColorAt(i, i % 3 ? tint.setRGB(0.2, 2.2, 2.6) : tint.setRGB(3, 0.2, 0.15));
+        return { r: 12 + rnd() * 34, h: 17 + rnd() * 13, w: (0.05 + rnd() * 0.09) * (i & 1 ? 1 : -1), a: rnd() * 6, cx: (rnd() - 0.5) * 26, cz: (rnd() - 0.5) * 26 };
       });
       const animate = (dt: number, t: number) => {
         const O = new THREE.Vector3(1, 1, 1);
@@ -367,12 +401,13 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
           coat.setMatrixAt(i, M);
           face.setMatrixAt(i, M);
         });
-        for (const m of [body, head, tail, beam, coat, face]) m.instanceMatrix.needsUpdate = true;
         drones.forEach((d, i) => {
           const a = d.a + t * d.w;
-          d.g.position.set(d.cx + Math.cos(a) * d.r, d.h + Math.sin(t * 0.6 + i) * 0.8, d.cz + Math.sin(a) * d.r);
-          d.l.visible = (t * 1.5 + i * 0.37) % 1 > 0.35;
+          M.makeTranslation(d.cx + Math.cos(a) * d.r, d.h + Math.sin(t * 0.6 + i) * 0.8, d.cz + Math.sin(a) * d.r);
+          hull.setMatrixAt(i, M);
+          eye.setMatrixAt(i, (t * 1.5 + i * 0.37) % 1 > 0.35 ? M : M.makeScale(0, 0, 0));
         });
+        for (const m of [body, head, tail, beam, coat, face, hull, eye]) m.instanceMatrix.needsUpdate = true;
       };
       animate(0, 0);
 
@@ -436,12 +471,17 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
       const composer = keep(new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: phone ? 0 : 4 })));
       composer.addPass(new RenderPass(scene, cam));
       composer.addPass(new ShaderPass(NAN_GUARD));
-      composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.38, 0.55, 0.8));
+      composer.addPass(modern ? new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.6, 0.9) : new UnrealBloomPass(new THREE.Vector2(1, 1), 0.38, 0.55, 0.8));
       composer.addPass(new OutputPass());
 
       // Camera: starts on the artwork's own framing, pulled back until the whole city fits this viewport.
       let move: { p0: THREE.Vector3; t0: THREE.Vector3; p: THREE.Vector3; t: THREE.Vector3; k: number } | null = null;
-      const homeView = () => ({ p: v3(layout.cam).multiplyScalar(Math.min(1.7, Math.max(1.12, 1.42 / cam.aspect))), t: new THREE.Vector3() });
+      // The newer city leaves room for the panels on the right of wide screens.
+      const homeView = () => {
+        const wide = modern && cam.aspect > 1.4;
+        const t = new THREE.Vector3(wide ? 17 : 0, 0, modern ? -4 : 0);
+        return { p: v3(layout.cam).multiplyScalar(Math.min(1.7, Math.max(wide ? 1.2 : 1.12, 1.42 / cam.aspect))).add(t), t };
+      };
       const go = (p: THREE.Vector3, t: THREE.Vector3) => {
         if (still) {
           cam.position.copy(p);
@@ -510,12 +550,14 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
         const raw = clock.getDelta();
         const dt = Math.min(raw, 0.05);
         t += dt;
-        // A machine that cannot hold 30 fps gives up sharpness, never motion.
+        // A machine that cannot hold 30 fps gives up the water's mirror, then sharpness, never motion.
         slow = raw > 0.034 && raw < 0.5 ? slow + raw : Math.max(0, slow - raw);
-        if (slow > 3 && sharp > 0.7) {
-          sharp = sharp > 1 ? 1 : 0.7;
+        if (slow > 3 && (sharp > 0.7 || look)) {
           slow = 0;
-          size();
+          if (!look?.relax() && sharp > 0.7) {
+            sharp = sharp > 1 ? 1 : 0.7;
+            size();
+          }
         }
         if (move) {
           move.k = Math.min(1, move.k + dt / 1.4);
@@ -529,8 +571,9 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
         ctl.update();
         if (cam.position.y < 1.2) cam.position.y = 1.2;
         if (!still) {
-          if (smokeG.visible) drift(dt);
+          if (smokeG.visible) smokeT.value = t;
           if (lifeG.visible) animate(dt, t);
+          look?.tick(t);
           for (const b of blink) b.emissiveIntensity = 3 + 3 * Math.max(0, Math.sin(t * 2.4));
         }
         composer.render();
@@ -541,10 +584,11 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
       // One reflection probe of the neon for windows, puddles and water.
       const cube = keep(new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }));
       const probe = new THREE.CubeCamera(1, 600, cube);
-      probe.position.set(4, 9, 6);
+      probe.position.set(4, modern ? 15 : 9, 6);
       probe.update(renderer, scene);
       const pmrem = keep(new THREE.PMREMGenerator(renderer));
       const env = keep(pmrem.fromCubemap(cube.texture)).texture;
+      look?.reflect(env, cube.texture);
       for (const m of shiny) {
         m.envMap = env;
         m.envMapIntensity = m.name === "glass" ? 1.1 : 2.2;
@@ -561,6 +605,31 @@ export const City3D = forwardRef<City3DHandle, { model: string; zones: CityZone[
         },
         handle,
       };
+      if (import.meta.env.DEV) {
+        // Dev builds only: lets a script place the camera and time real GPU frames.
+        Object.assign(window, {
+          __city: {
+            cam,
+            ctl,
+            scene,
+            stats: () => {
+              const gl = renderer.getContext();
+              const px = new Uint8Array(4);
+              const flush = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+              renderer.info.autoReset = false;
+              renderer.info.reset();
+              composer.render();
+              flush();
+              const { calls, triangles } = renderer.info.render;
+              renderer.info.autoReset = true;
+              const t0 = performance.now();
+              for (let i = 0; i < 60; i++) composer.render();
+              flush();
+              return { calls, triangles, frameMs: +((performance.now() - t0) / 60).toFixed(2), textures: renderer.info.memory.textures };
+            },
+          },
+        });
+      }
       api.current.zones(live.current.zones);
       api.current.beams(live.current.beams);
       api.current.layers(live.current.traffic, live.current.smoke);

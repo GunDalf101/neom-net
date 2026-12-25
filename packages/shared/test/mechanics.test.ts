@@ -4,6 +4,8 @@ import {
   applyDamage,
   computeDerivedStats,
   DEFAULT_CAMPAIGN_SETTINGS,
+  FEAT_PRESETS,
+  FeatSchema,
   hpPerLevel,
   isTopPlan,
   levelForXp,
@@ -256,5 +258,12 @@ describe("house rules: level HP and the diet tier", () => {
     expect(isTopPlan(balanced, plans)).toBe(false);
     // A dearer plan added by the DM takes over once players can see it.
     expect(isTopPlan(rich, [...plans, plan("food", 2000)])).toBe(false);
+  });
+});
+
+describe("feat presets", () => {
+  it("are all valid feats with unique names", () => {
+    for (const p of FEAT_PRESETS) expect(FeatSchema.safeParse(p).success, p.name).toBe(true);
+    expect(new Set(FEAT_PRESETS.map((p) => p.name)).size).toBe(FEAT_PRESETS.length);
   });
 });
