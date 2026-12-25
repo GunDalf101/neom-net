@@ -5,6 +5,11 @@ export function abilityModifier(score: number): number {
   return Math.floor((score - 10) / 2);
 }
 
+/** House rule: every level is worth the full hit die plus the CON modifier, never less than 1 HP. */
+export function hpPerLevel(hitDieSize: number, conScore: number): number {
+  return Math.max(1, hitDieSize + abilityModifier(conScore));
+}
+
 /** D&D 5e proficiency bonus by level (1-20). Levels outside the range are clamped. */
 export function proficiencyBonus(level: number): number {
   const lvl = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level)));

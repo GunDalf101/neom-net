@@ -126,6 +126,7 @@ const WHEN_AWAY: Record<string, string> = {
   "grant.xp": "Experience",
   "grant.progressionPoints": "Progression points",
   "level.up": "Level up",
+  "diet.rolled": "Diet bonus",
   "mission.status": "Mission update",
   "reputation.changed": "Reputation",
   "mission.created": "New mission",

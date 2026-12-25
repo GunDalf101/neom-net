@@ -1,4 +1,4 @@
-import { HIT_DIE_SIZES, hitDieForClass, levelForXp, xpForLevel, type CharacterView, type HitDieSize } from "@neom/shared";
+import { HIT_DIE_SIZES, hitDieForClass, hpPerLevel, levelForXp, xpForLevel, type CharacterView, type HitDieSize } from "@neom/shared";
 import { useState } from "react";
 import { useSetPortrait, useUpdateCharacter } from "@/api/hooks";
 import { Bar, Button, Field, Icon, Input, Modal, Select, Textarea } from "@/components/ui";
@@ -74,7 +74,8 @@ export function IdentityCard({ view, compact }: { view: CharacterView; compact?:
           </span>
         </StatBreakdown>
       </div>
-      <IdentityEditor view={view} open={edit} onClose={() => setEdit(false)} />
+      {/* Mounted per opening: a form left over from an earlier level would save that level, and its HP, back. */}
+      {edit && <IdentityEditor view={view} open onClose={() => setEdit(false)} />}
     </section>
   );
 }
@@ -98,6 +99,7 @@ function IdentityEditor({ view, open, onClose }: { view: CharacterView; open: bo
   });
   const [dieTouched, setDieTouched] = useState(false);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const levelHp = (form.level - c.level) * hpPerLevel(form.hitDieSize, c.attributes.con);
   const setClass = (v: string) => setForm((f) => ({ ...f, characterClass: v, hitDieSize: dieTouched ? f.hitDieSize : hitDieForClass(v) }));
 
   return (
@@ -157,7 +159,7 @@ function IdentityEditor({ view, open, onClose }: { view: CharacterView; open: bo
             <Input value={form.background} onChange={(e) => set("background", e.target.value)} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Level" hint={!permissions.canLevelUp ? "DM controls levelling" : undefined}>
+            <Field label="Level" hint={!permissions.canLevelUp ? "DM controls levelling" : levelHp ? `${levelHp > 0 ? "+" : "−"}${Math.abs(levelHp)} max HP on save` : undefined}>
               <Input type="number" min={1} max={20} value={form.level} disabled={!permissions.canLevelUp} onChange={(e) => set("level", Number(e.target.value))} />
             </Field>
             <Field label="XP">

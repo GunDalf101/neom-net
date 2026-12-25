@@ -6,6 +6,7 @@ import {
   applyDamage,
   computeDerivedStats,
   hitDieForClass,
+  hpPerLevel,
   ramPool,
   SKILLS,
   SPECIAL_SKILLS,
@@ -313,7 +314,7 @@ function defaultSheet(input: CreateCharacterInput) {
   const skills = Object.fromEntries(SKILLS.map((s) => [s, 0]));
   const specialSkills = Object.fromEntries(SPECIAL_SKILLS.map((s) => [s, { rank: 0, proficiency: 0 }]));
   const hitDieSize = input.hitDieSize ?? hitDieForClass(input.characterClass);
-  const hpMaxBase = input.hpMaxBase ?? Math.max(1, hitDieSize + abilityModifier(attributes.con));
+  const hpMaxBase = input.hpMaxBase ?? hpPerLevel(hitDieSize, attributes.con) * (input.level ?? 1);
   return { attributes, saveProficiencies, skills, specialSkills, hitDieSize, hpMaxBase };
 }
 
@@ -357,7 +358,7 @@ export async function createCharacter(userId: string, input: CreateCharacterInpu
 
 const SHEET_LABELS: Record<string, string> = {
   name: "name", species: "species", characterClass: "class", subclass: "subclass", faction: "faction", alignment: "alignment",
-  background: "background", biography: "biography", portraitUrl: "portrait", level: "level", xp: "XP", hpMaxBase: "base max HP",
+  background: "background", biography: "biography", portraitUrl: "portrait", level: "level", xp: "XP", hpMaxBase: "base max HP", hpCurrent: "current HP",
   baseSpeed: "base speed", hitDieSize: "hit die", inspiration: "inspiration", credits: "credits", progressionPoints: "points",
   acBase: "base AC", acBonus: "AC adjustment", cyberpsychosis: "cyberpsychosis points", adjustments: "adjustment", abilityIds: "granted abilities", salary: "salary", savings: "savings",
   isNetrunner: "netrunner status", shardSlots: "RAM slots", ramUsed: "RAM used", shardIds: "known shards", trackers: "trackers",
@@ -463,6 +464,17 @@ export async function updateCharacter(characterId: string, userId: string, input
     data.abilityIds = ids;
   }
 
+  // Levels carry their HP: each one gained adds a full hit die + CON modifier, each one taken back removes it.
+  // An explicit max HP in the same request (a sheet import) is taken as written.
+  const levels = (input.level ?? character.level) - character.level;
+  if (levels !== 0 && input.hpMaxBase === undefined) {
+    const con = input.attributes?.con ?? (character.attributes as Record<AttributeKey, number>).con;
+    const hp = levels * hpPerLevel(input.hitDieSize ?? character.hitDieSize, con);
+    data.hpMaxBase = Math.max(1, character.hpMaxBase + hp);
+    // The new HP arrives healthy, but levelling does not pick a downed character off the floor.
+    if (hp > 0 && character.hpCurrent > 0) data.hpCurrent = character.hpCurrent + hp;
+  }
+
   const where: Prisma.CharacterWhereUniqueInput = { id: characterId };
   if (input.expectedVersion !== undefined && input.expectedVersion !== character.version) {
     throw conflict("This character was changed by someone else. Reload and try again.", { currentVersion: character.version });
@@ -486,6 +498,18 @@ export async function updateCharacter(characterId: string, userId: string, input
     payload: { changes },
     visibility: "owner",
   });
+  if (levels > 0) {
+    const gained = full.hpMaxBase - character.hpMaxBase;
+    await logEvent({
+      campaignId: character.campaignId,
+      type: "level.up",
+      actorUserId: userId,
+      characterId,
+      summary: `${full.name} reached level ${full.level}${gained > 0 ? `: +${gained} max HP` : ""}`,
+      payload: { from: character.level, to: full.level, hpGained: gained },
+      visibility: "owner",
+    });
+  }
   emitCharacterUpdated(character.campaignId, characterId);
   return buildView(full, { userId, isDm });
 }
@@ -624,6 +648,11 @@ export async function applyHpAction(characterId: string, actor: Actor, action: H
       await prisma.character.update({ where: { id: characterId }, data: { deathSaveSuccess: s, deathSaveFailure: f, version: { increment: 1 } } });
       const outcome = s >= 3 ? " — stabilized" : f >= 3 ? " — DEAD" : "";
       await logEvent({ ...base, type: "deathSave", summary: `${full.name} death saves: ${s} success / ${f} failure${outcome}`, payload: { success: s, failure: f } });
+      if (f >= 3 && full.deathSaveFailure < 3) {
+        await applyConditionInternal(characterId, { conditionKey: "dead", note: "Third failed death save" }, { sourceLabel: "3 failed death saves", depth: depth + 1 }, SYSTEM_ACTOR);
+      } else if (action.result === "reset" && full.conditions.some((c) => c.definition.key === "dead")) {
+        await removeCondition(characterId, SYSTEM_ACTOR, "dead", { sourceLabel: "death saves reset", depth: depth + 1 });
+      }
       break;
     }
     case "hitDice": {
@@ -899,6 +928,8 @@ export async function importCharacter(characterId: string, userId: string, paylo
 
 export async function resetCharacter(characterId: string, userId: string): Promise<CharacterView> {
   const { character, membership } = await requireCharacterEdit(characterId, userId);
+  // Back to level 1 HP too, or levelling up again would add the same levels' HP twice.
+  const hpMaxBase = hpPerLevel(character.hitDieSize, (character.attributes as Record<AttributeKey, number>).con);
   await prisma.$transaction([
     prisma.itemInstance.deleteMany({ where: { characterId } }),
     prisma.characterCondition.deleteMany({ where: { characterId } }),
@@ -910,7 +941,8 @@ export async function resetCharacter(characterId: string, userId: string): Promi
       data: {
         level: 1,
         xp: 0,
-        hpCurrent: character.hpMaxBase,
+        hpMaxBase,
+        hpCurrent: hpMaxBase,
         hpTemp: 0,
         hitDiceUsed: 0,
         deathSaveSuccess: 0,

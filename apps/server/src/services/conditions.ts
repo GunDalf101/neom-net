@@ -27,6 +27,7 @@ const BUILTIN_EFFECTS: Record<string, PassiveEffect[]> = {
   paralyzed: [{ kind: "modifier", target: "speed", value: -99, op: "add", label: "Paralyzed" }],
   stunned: [{ kind: "modifier", target: "speed", value: -99, op: "add", label: "Stunned" }],
   unconscious: [{ kind: "modifier", target: "speed", value: -99, op: "add", label: "Unconscious" }],
+  dead: [{ kind: "modifier", target: "speed", value: -99, op: "add", label: "Dead" }],
   petrified: [{ kind: "resistance", damageType: "physical", level: "resistance" }],
   hacked: [{ kind: "advantage", on: "special.hacking", mode: "disadvantage", note: "Hacked" }],
   cyberwareMalfunction: [{ kind: "modifier", target: "capacity", value: -1, op: "add", label: "Malfunction" }],
@@ -53,6 +54,7 @@ const BUILTIN_DESCRIPTIONS: Record<string, string> = {
   restrained: "Speed 0; disadvantage on attacks and DEX saves; attacks against have advantage.",
   stunned: "Incapacitated, can't move; fails STR/DEX saves.",
   unconscious: "Incapacitated, drops what it holds, falls prone; fails STR/DEX saves.",
+  dead: "Gone. Set by a third failed death save; healing does not lift it, only the DM or a death save reset does.",
   exhaustion: "Cumulative levels of fatigue. Track the level on the condition.",
   hacked: "Neural systems compromised. Disadvantage on Hacking checks until purged.",
   cyberwareMalfunction: "Installed systems glitch. Cyberpsychosis threshold reduced by 1 until repaired.",
@@ -108,7 +110,11 @@ export async function listConditionDefinitions(campaignId: string, db: Db = pris
     const cur = byKey.get(r.key);
     if (!cur || r.campaignId) byKey.set(r.key, r);
   }
-  return [...byKey.values()].map(toConditionDefDto);
+  // Alphabetical, except that Dead sits right after Unconscious.
+  const defs = [...byKey.values()].filter((d) => d.key !== "dead");
+  const dead = byKey.get("dead");
+  if (dead) defs.splice(defs.findIndex((d) => d.key === "unconscious") + 1, 0, dead);
+  return defs.map(toConditionDefDto);
 }
 
 export async function findConditionDefinition(campaignId: string, key: string, db: Db = prisma): Promise<ConditionDefinition> {

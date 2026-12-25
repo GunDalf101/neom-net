@@ -5,6 +5,7 @@ import { prisma } from "../db.js";
 import { badRequest, notFound } from "../errors.js";
 import { emitCharacterUpdated, emitToCampaign, onlineUserIds } from "../realtime/io.js";
 import { campaignSettings, requireDm, requireMember } from "./access.js";
+import { rollDiets } from "./diet.js";
 import { logEvent } from "./events.js";
 import { toSessionDto } from "./mappers.js";
 
@@ -151,6 +152,7 @@ export async function startSession(campaignId: string, userId: string): Promise<
   const dto = toSessionDto(s);
   await logEvent({ campaignId, type: "session.started", actorUserId: userId, summary: "Live session started" });
   emitToCampaign(campaignId, "session.updated", { campaignId, session: dto });
+  await rollDiets(campaignId, userId);
   return dto;
 }
 

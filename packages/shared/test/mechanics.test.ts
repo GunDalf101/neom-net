@@ -4,6 +4,8 @@ import {
   applyDamage,
   computeDerivedStats,
   DEFAULT_CAMPAIGN_SETTINGS,
+  hpPerLevel,
+  isTopPlan,
   levelForXp,
   proficiencyBonus,
   skillModifier,
@@ -234,5 +236,25 @@ describe("damage application", () => {
   });
   it("never drops below zero", () => {
     expect(applyDamage({ hpCurrent: 3, hpTemp: 0 }, 50, "physical", []).hpAfter).toBe(0);
+  });
+});
+
+describe("house rules: level HP and the diet tier", () => {
+  it("is worth the full hit die plus CON per level, never less than 1", () => {
+    expect(hpPerLevel(8, 12)).toBe(9);
+    expect(hpPerLevel(12, 14)).toBe(14);
+    expect(hpPerLevel(6, 8)).toBe(5);
+    expect(hpPerLevel(6, -10)).toBe(1);
+  });
+
+  it("finds the dearest plan of a kind among those on offer", () => {
+    const plan = (kind: string, monthlyCost: number, visibleToPlayers = true) => ({ kind, monthlyCost, visibleToPlayers });
+    const rich = plan("food", 1200);
+    const balanced = plan("food", 900);
+    const plans = [balanced, rich, plan("housing", 15000), plan("food", 5000, false)];
+    expect(isTopPlan(rich, plans)).toBe(true);
+    expect(isTopPlan(balanced, plans)).toBe(false);
+    // A dearer plan added by the DM takes over once players can see it.
+    expect(isTopPlan(rich, [...plans, plan("food", 2000)])).toBe(false);
   });
 });

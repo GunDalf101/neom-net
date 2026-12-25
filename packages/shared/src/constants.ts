@@ -201,6 +201,7 @@ export const BUILTIN_CONDITIONS = [
   { key: "restrained", name: "Restrained", group: "dnd" },
   { key: "stunned", name: "Stunned", group: "dnd" },
   { key: "unconscious", name: "Unconscious", group: "dnd" },
+  { key: "dead", name: "Dead", group: "dnd" },
   { key: "exhaustion", name: "Exhaustion", group: "dnd" },
   { key: "hacked", name: "Hacked", group: "cyber" },
   { key: "cyberwareMalfunction", name: "Cyberware Malfunction", group: "cyber" },
@@ -311,6 +312,12 @@ export const PLAN_KIND_META: Record<PlanKind, { label: string; icon: string; col
 /** What a sponsored plan actually costs per month after the DM's discount (100 = free). */
 export function planDue(monthlyCost: number, discountPercent: number): number {
   return Math.max(0, Math.round(monthlyCost * (100 - Math.min(100, Math.max(0, discountPercent))) / 100));
+}
+/** Holders of the campaign's dearest food plan get a random attribute raised by this much, rolled when a session starts. */
+export const DIET_BONUS = 2;
+/** True when no plan of that kind on offer to players costs more per month. Discounts do not change a plan's tier. */
+export function isTopPlan(plan: { kind: string; monthlyCost: number }, plans: readonly { kind: string; monthlyCost: number; visibleToPlayers: boolean }[]): boolean {
+  return plans.every((p) => p.kind !== plan.kind || !p.visibleToPlayers || p.monthlyCost <= plan.monthlyCost);
 }
 export const REQUIRED_PLAN_KINDS = PLAN_KINDS.filter((k) => PLAN_KIND_META[k].required);
 

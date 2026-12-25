@@ -804,6 +804,38 @@ const wiz = await dm.call("POST", "/api/characters", { campaignId: cid, name: "V
 check(wiz.character.hitDieSize === 10, "An explicit hit die overrides the class default");
 const custom = await dm.call("POST", "/api/characters", { campaignId: cid, name: "Zed (E2E)", characterClass: "Netrunner" });
 check(custom.character.hitDieSize === 8, "Unknown classes fall back to d8");
+console.log("    Levels carry their HP: full hit die + CON modifier each");
+{
+  const id = barb.character.id;
+  const patch = async (body) => (await dm.call("PATCH", `/api/characters/${id}`, body)).character;
+  let k = await patch({ level: 2 });
+  check(k.hpMaxBase === 28 && k.hpCurrent === 28, `Level 2: 14 → ${k.hpMaxBase} max HP, current HP follows`);
+  check((await dm.call("GET", `/api/campaigns/${cid}/events?limit=10`)).some((e) => e.type === "level.up" && e.characterId === id && e.payload.hpGained === 14), "level.up logged with the HP gained");
+  await dm.call("POST", `/api/characters/${id}/hp`, { action: "setCurrent", value: 10 });
+  k = await patch({ level: 4 });
+  check(k.hpMaxBase === 56 && k.hpCurrent === 38, `Two levels at once add both dice; damage taken stays taken (${k.hpCurrent}/${k.hpMaxBase})`);
+  k = await patch({ level: 4, xp: 2700 });
+  check(k.hpMaxBase === 56, "Saving the sheet at the same level adds nothing");
+  k = await patch({ level: 3 });
+  check(k.hpMaxBase === 42, "Taking a level back removes its HP");
+  k = await patch({ level: 5, hpMaxBase: 50 });
+  check(k.hpMaxBase === 50, "An explicit max HP in the same request wins (sheet imports)");
+  await dm.call("POST", `/api/characters/${id}/hp`, { action: "setCurrent", value: 0 });
+  k = await patch({ level: 6 });
+  check(k.hpMaxBase === 64 && k.hpCurrent === 0, "Levelling does not revive a downed character");
+  const conds = (await dm.call("GET", `/api/campaigns/${cid}/conditions`)).map((d) => d.key);
+  check(conds.indexOf("dead") === conds.indexOf("unconscious") + 1, "Dead is listed right after Unconscious");
+  const hp = (body) => dm.call("POST", `/api/characters/${id}/hp`, body);
+  const isDead = (v) => v.conditions.some((c) => c.key === "dead");
+  await hp({ action: "deathSave", result: "reset" });
+  await hp({ action: "deathSave", result: "failure" });
+  check(!isDead(await hp({ action: "deathSave", result: "failure" })), "Two failed death saves: not dead yet");
+  check(isDead(await hp({ action: "deathSave", result: "failure" })), "The third failed death save marks the character Dead");
+  check(isDead(await hp({ action: "heal", amount: 5 })), "Healing does not bring back the dead");
+  check(!isDead(await hp({ action: "deathSave", result: "reset" })), "Resetting the death saves lifts it");
+  k = (await dm.call("POST", `/api/characters/${id}/reset`, { confirm: true })).character;
+  check(k.level === 1 && k.hpMaxBase === 14 && k.hpCurrent === 14, "Reset returns to level 1 HP");
+}
 console.log("    Sheet privacy: full sheets for the owner and the DM, glimpses for everyone else");
 const privRoster = await player.call("GET", `/api/campaigns/${cid}/characters`);
 const ownEntry = privRoster.find((c) => c.id === charId);
@@ -1064,6 +1096,48 @@ await dm.call("POST", `/api/characters/${charId}/hp`, { action: "rest", kind: "l
   // Put it back so the demo keeps its cash on hand.
   await dm.call("POST", `/api/campaigns/${cid}/dm/grant`, { characterId: charId, resource: "savings", amount: -before.credits, note: "e2e restore" });
   await dm.call("POST", `/api/campaigns/${cid}/dm/grant`, { characterId: charId, resource: "credits", amount: before.credits, note: "e2e restore" });
+}
+console.log("    Best food plan: a random attribute rolled at session start");
+{
+  const food = (await dm.call("GET", `/api/campaigns/${cid}/plans`)).filter((p) => p.kind === "food").sort((a, b) => b.monthlyCost - a.monthlyCost);
+  const sheet = () => dm.call("GET", `/api/characters/${charId}`);
+  const diet = (v) => v.activeEffects.filter((e) => e.sourceType === "diet");
+  const session = (op) => dm.call("POST", `/api/campaigns/${cid}/session/${op}`);
+  const rollCount = async () => (await dm.call("GET", `/api/campaigns/${cid}/rolls?limit=200`)).filter((r) => r.characterId === charId && r.label.startsWith(food[0].name)).length;
+  const credits = (await sheet()).character.credits;
+  const held = (await sheet()).plans.find((p) => p.plan.kind === "food");
+  if (held) await dm.call("POST", `/api/campaigns/${cid}/plans/unsubscribe`, { characterId: charId, planId: held.planId });
+  const bare = await sheet();
+
+  await dm.call("POST", `/api/campaigns/${cid}/plans/subscribe`, { characterId: charId, planId: food[1].id });
+  await session("start");
+  check(diet(await sheet()).length === 0, `${food[1].name} is not the top tier: no roll`);
+  await session("end");
+
+  await dm.call("POST", `/api/campaigns/${cid}/plans/subscribe`, { characterId: charId, planId: food[0].id });
+  const rollsBefore = await rollCount();
+  await session("start");
+  let v = await sheet();
+  const target = diet(v)[0]?.effects[0]?.target.split(".")[1];
+  check(diet(v).length === 1 && v.derived.attributes[target].value === bare.derived.attributes[target].value + 2, `${food[0].name}: session start rolled +2 ${target?.toUpperCase()} (${bare.derived.attributes[target]?.value} → ${v.derived.attributes[target]?.value})`);
+  check((await rollCount()) === rollsBefore + 1, "The roll is in the dice log");
+  await session("start");
+  check((await rollCount()) === rollsBefore + 1, "Starting a session that is already live does not roll again");
+  await dm.call("POST", `/api/characters/${charId}/hp`, { action: "rest", kind: "long" });
+  check(diet(await sheet()).length === 1, "A long rest keeps the bonus");
+  await session("end");
+  await session("start");
+  check(diet(await sheet()).length === 1 && (await rollCount()) === rollsBefore + 2, "The next session rolls again and replaces the bonus, no stacking");
+  await session("end");
+
+  await dm.call("POST", `/api/campaigns/${cid}/plans/unsubscribe`, { characterId: charId, planId: food[0].id });
+  await session("start");
+  v = await sheet();
+  check(diet(v).length === 0 && v.derived.attributes[target].value === bare.derived.attributes[target].value, "Off the plan: the next session clears the bonus");
+  await session("end");
+  if (held) await dm.call("POST", `/api/campaigns/${cid}/plans/subscribe`, { characterId: charId, planId: held.planId });
+  // Each session end banked the balance: put it back in hand.
+  if (credits > 0) await player.call("POST", `/api/characters/${charId}/savings`, { direction: "withdraw", amount: credits });
 }
 await dm.call("POST", `/api/characters/${charId}/items/${instance.id}/action`, { action: "uninstall" });
 await dm.call("DELETE", `/api/campaigns/${cid}/items/${aug.id}`);
